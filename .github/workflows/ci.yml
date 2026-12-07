@@ -18,8 +18,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         include:
-          # platform: native/target/native/<platform>, the directory sbt-jni builds into
-          # lib: the built JNI library glob, forwarded into the publish job
           - os: macos-latest
             platform: arm64-darwin
             lib: '*.dylib'
