@@ -83,7 +83,15 @@ lazy val native = project
   .settings(commonSettings*)
   .settings(crossPaths := false)
   .settings(name := "pdal-native")
-  .settings(if (Environment.isWindows) Seq(nativePlatform := Environment.windowsPlatform) else Nil)
+  .settings(
+    if (Environment.isWindows)
+      Seq(
+        nativePlatform := Environment.windowsPlatform,
+        // on Windows scalac fails to open the freshly packaged native jar (holding the DLL)
+        exportJars := false
+      )
+    else Nil
+  )
   .settings(nativeCompile / sourceDirectory := sourceDirectory.value)
   // keep native binaries at native/target/native/<platform> (sbt 2 moved target under target/out)
   .settings(nativeCompile / target := baseDirectory.value / "target" / "native" / nativePlatform.value)
