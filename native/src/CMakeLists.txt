@@ -83,6 +83,9 @@ if (PDAL_BUILD)
     install(TARGETS ${LIB_NAME} LIBRARY DESTINATION ${PDAL_LIB_INSTALL_DIR})
 else ()
     add_library(${LIB_NAME} SHARED ${LIB_SRC})
-    install(TARGETS ${LIB_NAME} LIBRARY DESTINATION . OPTIONAL)
+    # on Windows the DLL is a RUNTIME artifact, LIBRARY only covers .so / .dylib
+    install(TARGETS ${LIB_NAME}
+        LIBRARY DESTINATION . OPTIONAL
+        RUNTIME DESTINATION . OPTIONAL)
     target_link_libraries(${LIB_NAME} PRIVATE ${PDAL_LIB_NAME})
 endif ()

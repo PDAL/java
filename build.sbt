@@ -83,6 +83,7 @@ lazy val native = project
   .settings(commonSettings*)
   .settings(crossPaths := false)
   .settings(name := "pdal-native")
+  .settings(if (Environment.isWindows) Seq(nativePlatform := Environment.windowsPlatform) else Nil)
   .settings(nativeCompile / sourceDirectory := sourceDirectory.value)
   // keep native binaries at native/target/native/<platform> (sbt 2 moved target under target/out)
   .settings(nativeCompile / target := baseDirectory.value / "target" / "native" / nativePlatform.value)
@@ -90,7 +91,8 @@ lazy val native = project
     Compile / unmanagedPlatformDependentNativeDirectories := Seq(
       "x86_64-linux" -> baseDirectory.value / "target/native/x86_64-linux/bin/",
       "x86_64-darwin" -> baseDirectory.value / "target/native/x86_64-darwin/bin/",
-      "arm64-darwin" -> baseDirectory.value / "target/native/arm64-darwin/bin/"
+      "arm64-darwin" -> baseDirectory.value / "target/native/arm64-darwin/bin/",
+      "x86_64-windows" -> baseDirectory.value / "target/native/x86_64-windows/bin/"
     )
   )
   .settings(artifactName := { (sv: ScalaVersion, module: ModuleID, artifact: Artifact) =>
