@@ -28,6 +28,8 @@ jobs:
         distribution: [temurin]
         pdal: [2.10.2]
     runs-on: ${{ matrix.os }}
+
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash -el {0}
@@ -94,10 +96,10 @@ jobs:
       # git on Windows checks out CRLF line endings, which scalafmt would flag on every file
       - name: Check formatting
         if: ${{ runner.os != 'Windows' }}
-        run: sbt scalafmtCheckAll
+        run: sbt --server scalafmtCheckAll
 
       - name: Build project
-        run: sbt +test
+        run: sbt --server +test
 
       - uses: actions/upload-artifact@v7
         if: ${{ matrix.platform }}
@@ -177,7 +179,7 @@ jobs:
           path: native/target/native/x86_64-windows/bin
 
       - name: Release
-        run: sbt ci-release
+        run: sbt --server ci-release
         env:
           PGP_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
           PGP_SECRET: ${{ secrets.PGP_SECRET }}
