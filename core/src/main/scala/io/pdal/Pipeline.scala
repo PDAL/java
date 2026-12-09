@@ -24,6 +24,8 @@
 
 package io.pdal
 
+import com.github.sbt.jni.syntax.NativeLoader
+
 class Pipeline private (val json: String, val logLevel: Int) extends Native {
   Pipeline // reference companion object so nativeLoader loads the JNI native libraries
 

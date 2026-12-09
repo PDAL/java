@@ -36,17 +36,4 @@ object Environment {
   lazy val pdalDependOnNative = either("PDAL_DEPEND_ON_NATIVE", "true")
 
   lazy val isWindows: Boolean = Properties.isWin
-
-  /**
-   * sbt-jni derives the platform from `uname -sm`, which does not exist on Windows (sbt/sbt-jni#20). On Windows the
-   * platform is derived from the JVM instead; it must match `io.pdal.NativeLoader.platform`.
-   */
-  lazy val windowsPlatform: String = {
-    val arch = Properties.propOrEmpty("os.arch").toLowerCase match {
-      case "amd64" | "x86_64"  => "x86_64"
-      case "aarch64" | "arm64" => "aarch64"
-      case other               => other
-    }
-    s"$arch-windows"
-  }
 }

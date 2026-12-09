@@ -71,38 +71,34 @@ jobs:
 
       - name: Install PDAL
         if: steps.conda-cache.outputs.cache-hit != 'true'
-        run: conda install libpdal-core=${{ matrix.pdal }} ${{ runner.os == 'Windows' && 'ninja' || '' }}
+        run: conda install libpdal-core=${{ matrix.pdal }} ${{ matrix.os == 'windows-latest' && 'ninja' || '' }}
 
       - name: Set LD_LIBRARY_PATH
-        if: ${{ matrix.os == 'ubuntu-latest' }}
+        if: matrix.os == 'ubuntu-latest'
         run: echo "LD_LIBRARY_PATH=$CONDA/envs/pdal-java/lib:/usr/local/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
 
       # MSVC toolchain (cl.exe, link.exe, Windows SDK) on PATH for CMake
       - uses: ilammy/msvc-dev-cmd@v1
-        if: ${{ runner.os == 'Windows' }}
+        if: matrix.os == 'windows-latest'
         with:
           arch: x64
 
-      # Ninja is a single-config generator, so the CMAKE_BUILD_TYPE=Release that sbt-jni passes is honored
-      # (the default Visual Studio generator would build Debug and link against the debug CRT);
-      # PDAL from conda-forge lives under %CONDA_PREFIX%\Library on Windows.
-      # The conda Library\bin is on PATH (activated env), so the PDAL DLLs resolve at test time.
       - name: Configure Windows native build
-        if: ${{ runner.os == 'Windows' }}
+        if: matrix.os == 'windows-latest'
         run: |
           echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
           echo "CMAKE_PREFIX_PATH=$(cygpath -m "$CONDA_PREFIX")/Library" >> "$GITHUB_ENV"
 
       # git on Windows checks out CRLF line endings, which scalafmt would flag on every file
       - name: Check formatting
-        if: ${{ runner.os != 'Windows' }}
+        if: matrix.os != 'windows-latest'
         run: sbt --server scalafmtCheckAll
 
       - name: Build project
         run: sbt --server +test
 
       - uses: actions/upload-artifact@v7
-        if: ${{ matrix.platform }}
+        if: startsWith(matrix.os, 'macos') || startsWith(matrix.os, 'windows')
         with:
           name: ${{ matrix.platform }}
           path: native/target/native/${{ matrix.platform }}/bin/${{ matrix.lib }}
