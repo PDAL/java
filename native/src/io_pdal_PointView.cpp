@@ -92,35 +92,26 @@ void convertDimTypeJavaArrayToVector(JNIEnv *env, jobjectArray dims, size_t *poi
     }
 }
 
+/// Fill a buffer with point data specified by the dimension list, accounts index
+/// Using this functions it is possible to pack all points into one buffer
+/// \param[in] pv    PointView pointer.
+/// \param[in] dims  List of dimensions/types to retrieve.
+/// \param[in] idx   Index of point to get.
+/// \param[in] buf   Pointer to buffer to fill.
+void appendPackedPoint(PointViewPtr pv, const DimTypeList& dims, PointId idx, size_t pointSize, char *buf)
+{
+    size_t from = idx * pointSize;
+    if(from >= pv->size() * pointSize) return;
+    buf += from;
+    pv->getPackedPoint(dims, idx, buf);
+}
+
 /// Checks that the point id is in the PointView bounds
 void checkPointId(PointViewPtr pv, jlong idx)
 {
     if (idx < 0 || static_cast<point_count_t>(idx) >= pv->size())
         throw java_error("Point index " + std::to_string(idx) + " is out of bounds (size " + std::to_string(pv->size()) + ").");
 }
-
-/// Primitive array critical section holder, releases the array on destruction.
-/// No JNI calls are allowed while the critical section is held.
-class CriticalArray
-{
-public:
-    CriticalArray(JNIEnv *env, jarray array)
-        : m_env(env), m_array(array), m_data(env->GetPrimitiveArrayCritical(array, 0))
-    {
-        if (m_data == NULL)
-            throw libpdaljava::pending_java_exception();
-    }
-    ~CriticalArray() { m_env->ReleasePrimitiveArrayCritical(m_array, m_data, 0); }
-    CriticalArray(const CriticalArray&) = delete;
-    CriticalArray& operator=(const CriticalArray&) = delete;
-
-    char *data() const { return static_cast<char *>(m_data); }
-
-private:
-    JNIEnv *m_env;
-    jarray m_array;
-    void *m_data;
-};
 
 JNIEXPORT jobject JNICALL Java_io_pdal_PointView_layout
   (JNIEnv *env, jobject obj)
@@ -267,23 +258,22 @@ JNIEXPORT jbyteArray JNICALL Java_io_pdal_PointView_getPackedPoints___3Lio_pdal_
         // calculate result buffer length (for one point) and get dimTypes
         convertDimTypeJavaArrayToVector(env, dims, &pointSize, &dimTypes, pl);
 
-        // reading all points, Java arrays are limited by the jsize (int32) length
+        // reading all points
         size_t bufSize = pointSize * pv->size();
+        // Java arrays are limited by the jsize (int32) length
         if (bufSize > static_cast<size_t>((std::numeric_limits<jsize>::max)()))
             throw java_error("PointView packed points size (" + std::to_string(bufSize) + " bytes) exceeds the Java array size limit.");
 
+        std::vector<char> buf(bufSize);
+
+        for (PointId idx = 0; idx < pv->size(); idx++)
+        {
+            appendPackedPoint(pv, dimTypes, idx, pointSize, buf.data());
+        }
+
         jbyteArray array = env->NewByteArray(static_cast<jsize>(bufSize));
         checkPendingException(env);
-
-        // points are packed directly into the Java array (no intermediate copy)
-        {
-            CriticalArray critical(env, array);
-            char *data = critical.data();
-            for (PointId idx = 0; idx < pv->size(); idx++)
-            {
-                pv->getPackedPoint(dimTypes, idx, data + idx * pointSize);
-            }
-        }
+        env->SetByteArrayRegion(array, 0, static_cast<jsize>(bufSize), reinterpret_cast<jbyte *>(buf.data()));
 
         return array;
     }
@@ -310,7 +300,7 @@ JNIEXPORT jobject JNICALL Java_io_pdal_PointView_getTriangularMesh__Ljava_lang_S
             return throwExecutionException(env, "No mesh was generated. Check that the appropriate filter is a part of a PDAL Pipeline.");
         }
 
-        TriangularMeshIterator *it = new TriangularMeshIterator(pv, m);
+        TriangularMeshIterator *it = new TriangularMeshIterator(m);
         jclass meshClass = env->FindClass("io/pdal/TriangularMesh");
         jmethodID meshCtor = env->GetMethodID(meshClass, "<init>", "()V");
         jobject mi = env->NewObject(meshClass, meshCtor);

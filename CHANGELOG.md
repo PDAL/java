@@ -23,8 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Native objects used after `close()` throw `IllegalStateException` instead of dereferencing a null handle, `close()` is idempotent
   - `null` `PointBuffer` inputs throw `InitializationException`
   - `PointView.getPackedPoint` and `TriangularMesh.get` indices are bounds checked
-  - `PointView.getPackedPoints` packs points directly into the Java array (no intermediate copy) and fails on views exceeding the Java array size limit instead of overflowing
-  - `TriangularMesh` no longer copies the PDAL mesh and remains valid after its `PointView` is closed
+  - `PointView.getPackedPoints` fails on views exceeding the Java array size limit instead of overflowing
 
 ## [2.10.0] - 2026-09-21
 ## Added

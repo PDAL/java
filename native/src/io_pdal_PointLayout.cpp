@@ -168,6 +168,8 @@ JNIEXPORT jlong JNICALL Java_io_pdal_PointLayout_pointSize
 JNIEXPORT void JNICALL Java_io_pdal_PointLayout_close
   (JNIEnv *env, jobject obj)
 {
-    // PointLayout is owned by the PointTable, so only the handle is reset
+    // A bit unclear why we can't remove this pointer, probably wrapping here makes sense as well
+    // PointLayout *pl = getHandle<PointLayout>(env, obj);
     releaseHandle<PointLayout>(env, obj);
+    // delete pl;
 }

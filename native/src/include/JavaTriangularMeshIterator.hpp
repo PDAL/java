@@ -42,41 +42,39 @@
 using pdal::Triangle;
 using pdal::TriangularMesh;
 using pdal::PointId;
-using pdal::PointViewPtr;
 
 namespace libpdaljava
 {
-/**
- * Iterates over a TriangularMesh with no copying; the mesh is owned by the PointView,
- * so the iterator keeps the PointView alive.
- */
 class TriangularMeshIterator {
 public:
-    TriangularMeshIterator(PointViewPtr view, const TriangularMesh *mesh)
-        : m_view{view}, m_mesh{mesh}, curr_pos{0}
+    TriangularMeshIterator() {}
+    TriangularMeshIterator(const TriangularMesh mesh)
+        : container{mesh}, curr_pos{0}
+    { }
+    TriangularMeshIterator(const TriangularMesh * mesh)
+        : container{*mesh}, curr_pos{0}
     { }
     bool hasNext() const {
-        return curr_pos < m_mesh->size();
+        return curr_pos < container.size();
     }
-    const Triangle& next() {
+    Triangle next() {
         if(!hasNext())
             throw no_such_element_error("Iterator is out of bounds");
 
-        return (*m_mesh)[curr_pos++];
+        return *std::next(container.begin(), curr_pos++);
     }
     size_t size() const {
-        return m_mesh->size();
+        return container.size();
     }
     const Triangle& get(PointId id) const {
-        if(id >= m_mesh->size())
-            throw java_error("Triangle index " + std::to_string(id) + " is out of bounds (size " + std::to_string(m_mesh->size()) + ").");
+        if(id >= container.size())
+            throw java_error("Triangle index " + std::to_string(id) + " is out of bounds (size " + std::to_string(container.size()) + ").");
 
-        return (*m_mesh)[id];
+        return container[id];
     }
 
 private:
-    PointViewPtr m_view;
-    const TriangularMesh *m_mesh;
+    TriangularMesh container;
     size_t curr_pos;
 };
 
