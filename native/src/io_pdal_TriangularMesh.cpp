@@ -49,7 +49,7 @@ JNIEXPORT jint JNICALL Java_io_pdal_TriangularMesh_size
     {
         TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
 
-        return it->size();
+        return static_cast<jint>(it->size());
     }
     catch (...)
     {
@@ -132,10 +132,10 @@ JNIEXPORT jobjectArray JNICALL Java_io_pdal_TriangularMesh_asArray
         jclass jtClass = env->FindClass("io/pdal/Triangle");
         jmethodID jtCtor = env->GetMethodID(jtClass, "<init>", "(III)V");
 
-        int size = it->size();
+        jsize size = static_cast<jsize>(it->size());
         jobjectArray result = env->NewObjectArray(size, jtClass, NULL);
 
-        for (int i = 0; i < size; i++)
+        for (jsize i = 0; i < size; i++)
         {
             Triangle triangle = it->get(static_cast<PointId>(i));
             jobject element = env->NewObject(jtClass, jtCtor, triangle.m_a, triangle.m_b, triangle.m_c);

@@ -269,7 +269,7 @@ JNIEXPORT jbyteArray JNICALL Java_io_pdal_PointView_getPackedPoints___3Lio_pdal_
 
         // reading all points, Java arrays are limited by the jsize (int32) length
         size_t bufSize = pointSize * pv->size();
-        if (bufSize > static_cast<size_t>(std::numeric_limits<jsize>::max()))
+        if (bufSize > static_cast<size_t>((std::numeric_limits<jsize>::max)()))
             throw java_error("PointView packed points size (" + std::to_string(bufSize) + " bytes) exceeds the Java array size limit.");
 
         jbyteArray array = env->NewByteArray(static_cast<jsize>(bufSize));
