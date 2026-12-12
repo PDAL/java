@@ -99,6 +99,20 @@ class NativeErrorsSpec extends TestEnvironmentSpec {
       p.close()
     }
 
+    it("should throw ExecutionException when point index is out of bounds") {
+      val p = Pipeline(json)
+      p.execute()
+      val pvi = p.getPointViews()
+      val pv = pvi.next()
+      intercept[ExecutionException](pv.getPackedPoint(-1)).getMessage should include("out of bounds")
+      intercept[ExecutionException](pv.getPackedPoint(pv.length().toLong)).getMessage should include("out of bounds")
+      intercept[ExecutionException](pv.getX(pv.length())).getMessage should include("out of bounds")
+      pv.getPackedPoint(pv.length().toLong - 1).length.toLong should be(pv.layout().pointSize())
+      pv.close()
+      pvi.close()
+      p.close()
+    }
+
     it("should throw IllegalStateException when PointLayout is used after close") {
       val p = Pipeline(json)
       p.execute()
@@ -115,6 +129,34 @@ class NativeErrorsSpec extends TestEnvironmentSpec {
   }
 
   describe("TriangularMesh native errors") {
+    it("should throw ExecutionException when triangle index is out of bounds") {
+      val p = Pipeline(jsonDelaunay)
+      p.execute()
+      val pvi = p.getPointViews()
+      val pv = pvi.next()
+      val mesh = pv.getTriangularMesh()
+      intercept[ExecutionException](mesh.get(-1)).getMessage should include("out of bounds")
+      intercept[ExecutionException](mesh.get(mesh.size().toLong)).getMessage should include("out of bounds")
+      mesh.get(mesh.size().toLong - 1) should be(mesh.asArray().last)
+      mesh.close()
+      pv.close()
+      pvi.close()
+      p.close()
+    }
+
+    it("should read TriangularMesh after its PointView is closed") {
+      val p = Pipeline(jsonDelaunay)
+      p.execute()
+      val pvi = p.getPointViews()
+      val pv = pvi.next()
+      val mesh = pv.getTriangularMesh()
+      pv.close()
+      mesh.asArray().toList should be(expectedDelaunayPlyTriangles)
+      mesh.close()
+      pvi.close()
+      p.close()
+    }
+
     it("should throw IllegalStateException when TriangularMesh is used after close") {
       val p = Pipeline(jsonDelaunay)
       p.execute()
