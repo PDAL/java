@@ -5,6 +5,8 @@ val scala213 = "2.13.18"
 val scala3 = "3.9.0"
 val scalaVersions = Seq(scala213, scala3, scala212)
 
+ThisBuild / resolvers += Resolver.sonatypeCentralSnapshots
+
 lazy val commonSettings = Seq(
   scalaVersion := scalaVersions.head,
   crossScalaVersions := scalaVersions,
@@ -83,6 +85,8 @@ lazy val native = project
   .settings(commonSettings*)
   .settings(crossPaths := false)
   .settings(name := "pdal-native")
+  // on Windows scalac fails to open the freshly packaged native jar (holding the DLL)
+  .settings(if (Environment.isWindows) Seq(exportJars := false) else Nil)
   .settings(nativeCompile / sourceDirectory := sourceDirectory.value)
   // keep native binaries at native/target/native/<platform> (sbt 2 moved target under target/out)
   .settings(nativeCompile / target := baseDirectory.value / "target" / "native" / nativePlatform.value)
@@ -90,7 +94,8 @@ lazy val native = project
     Compile / unmanagedPlatformDependentNativeDirectories := Seq(
       "x86_64-linux" -> baseDirectory.value / "target/native/x86_64-linux/bin/",
       "x86_64-darwin" -> baseDirectory.value / "target/native/x86_64-darwin/bin/",
-      "arm64-darwin" -> baseDirectory.value / "target/native/arm64-darwin/bin/"
+      "arm64-darwin" -> baseDirectory.value / "target/native/arm64-darwin/bin/",
+      "x86_64-windows" -> baseDirectory.value / "target/native/x86_64-windows/bin/"
     )
   )
   .settings(artifactName := { (sv: ScalaVersion, module: ModuleID, artifact: Artifact) =>

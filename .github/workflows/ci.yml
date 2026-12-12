@@ -14,15 +14,22 @@ on:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
         include:
           - os: macos-latest
-            arch: arm64
+            platform: arm64-darwin
+            lib: '*.dylib'
+          - os: windows-latest
+            platform: x86_64-windows
+            lib: '*.dll'
         java: [17]
         distribution: [temurin]
         pdal: [2.10.2]
     runs-on: ${{ matrix.os }}
+
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash -el {0}
@@ -64,23 +71,38 @@ jobs:
 
       - name: Install PDAL
         if: steps.conda-cache.outputs.cache-hit != 'true'
-        run: conda install libpdal-core=${{ matrix.pdal }}
+        run: conda install libpdal-core=${{ matrix.pdal }} ${{ matrix.os == 'windows-latest' && 'ninja' || '' }}
 
       - name: Set LD_LIBRARY_PATH
-        if: ${{ matrix.os == 'ubuntu-latest' }}
+        if: matrix.os == 'ubuntu-latest'
         run: echo "LD_LIBRARY_PATH=$CONDA/envs/pdal-java/lib:/usr/local/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
 
+      # MSVC toolchain (cl.exe, link.exe, Windows SDK) on PATH for CMake
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: matrix.os == 'windows-latest'
+        with:
+          arch: x64
+
+      - name: Configure Windows native build
+        if: matrix.os == 'windows-latest'
+        run: |
+          echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
+          echo "CMAKE_PREFIX_PATH=$(cygpath -m "$CONDA_PREFIX")/Library" >> "$GITHUB_ENV"
+
+      # git on Windows checks out CRLF line endings, which scalafmt would flag on every file
       - name: Check formatting
-        run: sbt scalafmtCheckAll
+        if: matrix.os != 'windows-latest'
+        run: sbt --server scalafmtCheckAll
 
       - name: Build project
-        run: sbt +test
+        run: sbt --server +test
 
       - uses: actions/upload-artifact@v7
-        if: ${{ startsWith(matrix.os, 'macos') }}
+        if: startsWith(matrix.os, 'macos') || startsWith(matrix.os, 'windows')
         with:
-          name: ${{ matrix.os }}
-          path: native/target/native/${{ matrix.arch }}-darwin/bin
+          name: ${{ matrix.platform }}
+          path: native/target/native/${{ matrix.platform }}/bin/${{ matrix.lib }}
+          if-no-files-found: error
 
   publish:
     strategy:
@@ -144,11 +166,16 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: macos-latest
+          name: arm64-darwin
           path: native/target/native/arm64-darwin/bin
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: x86_64-windows
+          path: native/target/native/x86_64-windows/bin
+
       - name: Release
-        run: sbt ci-release
+        run: sbt --server ci-release
         env:
           PGP_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
           PGP_SECRET: ${{ secrets.PGP_SECRET }}

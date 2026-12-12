@@ -34,4 +34,6 @@ object Environment {
     if (pdalDependOnNative == "true") Seq(native) else Seq.empty
 
   lazy val pdalDependOnNative = either("PDAL_DEPEND_ON_NATIVE", "true")
+
+  lazy val isWindows: Boolean = Properties.isWin
 }
