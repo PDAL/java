@@ -41,7 +41,7 @@ case class PointBuffer(buffer: ByteBuffer, dimTypes: util.Map[String, SizedDimTy
 
   private val dims: Array[(String, SizedDimType)] = dimTypes.asScala.toArray.sortBy(_._2.offset)
   val pointSize: Int = dimTypes.values.asScala.map(_.size).sum.toInt
-  
+
   require(pointSize > 0, "PointBuffer requires at least one dim.")
   require(
     dims.forall { case (_, sdt) => sdt.offset >= 0 && sdt.offset + sdt.size <= pointSize },
