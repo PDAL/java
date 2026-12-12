@@ -34,6 +34,7 @@
 #include <iostream>
 #include <string>
 #include "JavaPipeline.hpp"
+#include "JavaExceptions.hpp"
 
 #ifndef _JAVATRIANGULARITERATOR_H_INCLUDED_
 #define _JAVATRIANGULARITERATOR_H_INCLUDED_
@@ -59,7 +60,7 @@ public:
     }
     const Triangle& next() {
         if(!hasNext())
-            throw java_error("Iterator is out of bounds");
+            throw no_such_element_error("Iterator is out of bounds");
 
         return (*m_mesh)[curr_pos++];
     }

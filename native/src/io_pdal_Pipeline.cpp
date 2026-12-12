@@ -66,7 +66,7 @@ static std::vector<MemoryViewInput> getMemoryViewInputs(JNIEnv *env, jobjectArra
 
     jclass c = env->FindClass("io/pdal/PointBuffer");
     jmethodID midBuffer = env->GetMethodID(c, "buffer", "()Ljava/nio/ByteBuffer;");
-    jmethodID midOffset = env->GetMethodID(c, "offset", "()I");
+    jmethodID midPosition = env->GetMethodID(c, "position", "()I");
     jmethodID midLength = env->GetMethodID(c, "length", "()I");
     jmethodID midPointSize = env->GetMethodID(c, "pointSize", "()I");
     jmethodID midDimNames = env->GetMethodID(c, "dimNames", "()[Ljava/lang/String;");
@@ -90,15 +90,15 @@ static std::vector<MemoryViewInput> getMemoryViewInputs(JNIEnv *env, jobjectArra
             throw java_error("PointBuffer requires a direct ByteBuffer.");
 
         MemoryViewInput mvi;
-        jint offset = env->CallIntMethod(input, midOffset);
+        jint position = env->CallIntMethod(input, midPosition);
         checkPendingException(env);
-        mvi.m_base = address + offset;
+        mvi.m_base = address + position;
         mvi.m_count = env->CallIntMethod(input, midLength);
         checkPendingException(env);
         mvi.m_pointSize = env->CallIntMethod(input, midPointSize);
         checkPendingException(env);
 
-        if (offset + mvi.m_count * mvi.m_pointSize > (size_t) env->GetDirectBufferCapacity(buffer))
+        if (position + mvi.m_count * mvi.m_pointSize > (size_t) env->GetDirectBufferCapacity(buffer))
             throw java_error("PointBuffer points are out of the ByteBuffer capacity.");
 
         jobjectArray dimNames = reinterpret_cast<jobjectArray>(env->CallObjectMethod(input, midDimNames));

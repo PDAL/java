@@ -71,10 +71,10 @@ using std::string;
 /// \param[in] dims      JavaArray of DimTypes
 /// \param[in] bufSize   Dims sum size
 /// \param[in] dimTypes  Vector of DimTypes
-void convertDimTypeJavaArrayToVector(JNIEnv *env, jobjectArray dims, size_t *pointSize, DimTypeList *dimTypes, PointLayoutPtr pl) 
+void convertDimTypeJavaArrayToVector(JNIEnv *env, jobjectArray dims, size_t *pointSize, DimTypeList *dimTypes, PointLayoutPtr pl)
 {
     jsize length = env->GetArrayLength(dims);
-    for (jsize i = 0; i < length; i++) 
+    for (jsize i = 0; i < length; i++)
     {
         jobject jDimType = env->GetObjectArrayElement(dims, i);
         jclass cDimType = env->GetObjectClass(jDimType);
@@ -304,7 +304,7 @@ JNIEXPORT jobject JNICALL Java_io_pdal_PointView_getTriangularMesh__Ljava_lang_S
         string cname = JavaString(env, name).str();
 
         TriangularMesh *m = pv->mesh(cname);
-    
+
         if(m == NULL)
         {
             return throwExecutionException(env, "No mesh was generated. Check that the appropriate filter is a part of a PDAL Pipeline.");
@@ -348,7 +348,7 @@ JNIEXPORT jdoubleArray JNICALL Java_io_pdal_PointView_rasterizeTriangularMesh___
         jclass cDimType = env->GetObjectClass(jDimType);
         jfieldID fid = env->GetFieldID(cDimType, "id", "Ljava/lang/String;");
         jstring jid = reinterpret_cast<jstring>(env->GetObjectField(jDimType, fid));
-    
+
         PointLayoutPtr pl = pv->layout();
         DimType dimType = pl->findDimType(JavaString(env, jid).str());
         Id dimId = dimType.m_id;
@@ -358,7 +358,7 @@ JNIEXPORT jdoubleArray JNICALL Java_io_pdal_PointView_rasterizeTriangularMesh___
         int length = cols * rows;
 
         jdouble *ext = env->GetDoubleArrayElements(extent, 0);
-    
+
         double exmin = ext[0];
         double eymin = ext[1];
         double exmax = ext[2];
@@ -406,57 +406,57 @@ JNIEXPORT jdoubleArray JNICALL Java_io_pdal_PointView_rasterizeTriangularMesh___
             double scanrow0 = (std::max)(std::ceil((ymin - eymin) / h - 0.5), 0.0);
             double scany = eymin + scanrow0 * h + h / 2.0;
 
-            while (scany <= eymax && scany <= ymax) 
+            while (scany <= eymax && scany <= ymax)
             {
                 // get x at y for edge
                 double xmin = -DBL_MAX;
                 double xmax = DBL_MAX;
 
-                if(s1y != v1y) 
+                if(s1y != v1y)
                 {
                     double t = (scany - v1y) / (s1y - v1y);
                     double xAtY1 = v1x + t * (s1x - v1x);
 
-                    if(v1y < s1y) 
+                    if(v1y < s1y)
                     {
                         // Lefty
                         if(xmin < xAtY1) { xmin = xAtY1; }
-                    } 
-                    else 
+                    }
+                    else
                     {
                         // Righty
                         if(xAtY1 < xmax) { xmax = xAtY1; }
                     }
                 }
 
-                if(s2y != v2y) 
+                if(s2y != v2y)
                 {
                     double t = (scany - v2y) / (s2y - v2y);
                     double xAtY2 = v2x + t * (s2x - v2x);
 
-                    if(v2y < s2y) 
+                    if(v2y < s2y)
                     {
                         // Lefty
                         if(xmin < xAtY2) { xmin = xAtY2; }
-                    } 
-                    else 
+                    }
+                    else
                     {
                         // Righty
                         if(xAtY2 < xmax) { xmax = xAtY2; }
                     }
                 }
 
-                if(s3y != v3y) 
+                if(s3y != v3y)
                 {
                     double t = (scany - v3y) / (s3y - v3y);
                     double xAtY3 = v3x + t * (s3x - v3x);
 
-                    if(v3y < s3y) 
+                    if(v3y < s3y)
                     {
                         // Lefty
                         if(xmin < xAtY3) { xmin = xAtY3; }
-                    } 
-                    else 
+                    }
+                    else
                     {
                         // Righty
                         if(xAtY3 < xmax) { xmax = xAtY3; }
@@ -466,7 +466,7 @@ JNIEXPORT jdoubleArray JNICALL Java_io_pdal_PointView_rasterizeTriangularMesh___
                 double scancol0 = (std::max)(std::ceil((xmin - exmin) / w - 0.5), 0.0);
                 double scanx = exmin + scancol0 * w + w / 2;
 
-                while (scanx <= exmax && scanx <= xmax) 
+                while (scanx <= exmax && scanx <= xmax)
                 {
                     int col = (int)((scanx - exmin) / w);
                     int row = (int)((eymax - scany) / h);

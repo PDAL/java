@@ -75,6 +75,10 @@ void rethrowAsJavaException(JNIEnv *env, const char *exceptionClass)
     {
         throwJavaException(env, "java/lang/IllegalStateException", e.what());
     }
+    catch (const libpdaljava::no_such_element_error &e)
+    {
+        throwJavaException(env, "java/util/NoSuchElementException", e.what());
+    }
     catch (const std::exception &e)
     {
         throwJavaException(env, exceptionClass, e.what());

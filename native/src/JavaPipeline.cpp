@@ -241,7 +241,7 @@ void PipelineExecutor::setLogLevel(int level)
         throw java_error("LogLevel should be between 0 and 8!");
 
     m_logLevel = static_cast<pdal::LogLevel>(level);
-    
+
     pdal::LogPtr log(pdal::Log::makeLog("javapipeline", "stdlog"));
     log->setLevel(m_logLevel);
     m_manager.setLog(log);

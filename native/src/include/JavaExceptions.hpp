@@ -56,6 +56,16 @@ public:
     inline closed_handle_error(std::string const& msg) : std::runtime_error(msg)
         {}
 };
+
+/**
+ * Thrown when an iterator has no more elements, becomes java.util.NoSuchElementException.
+ */
+class no_such_element_error : public std::runtime_error
+{
+public:
+    inline no_such_element_error(std::string const& msg) : std::runtime_error(msg)
+        {}
+};
 }
 
 jstring throwInitializationException(JNIEnv *env, const char *message);

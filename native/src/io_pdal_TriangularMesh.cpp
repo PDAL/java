@@ -69,7 +69,7 @@ JNIEXPORT jobject JNICALL Java_io_pdal_TriangularMesh_get
         jclass jtClass = env->FindClass("io/pdal/Triangle");
         jmethodID jtCtor = env->GetMethodID(jtClass, "<init>", "(III)V");
         jobject jt = env->NewObject(jtClass, jtCtor, triangle.m_a, triangle.m_b, triangle.m_c);
-    
+
         return jt;
     }
     catch (...)

@@ -89,12 +89,12 @@ class NativeErrorsSpec extends TestEnvironmentSpec {
       p.close()
     }
 
-    it("should throw ExecutionException when PointViewIterator is out of bounds") {
+    it("should throw NoSuchElementException when PointViewIterator is out of bounds") {
       val p = Pipeline(json)
       p.execute()
       val pvi = p.getPointViews()
       pvi.next().close()
-      intercept[ExecutionException](pvi.next()).getMessage should include("out of bounds")
+      intercept[java.util.NoSuchElementException](pvi.next()).getMessage should include("out of bounds")
       pvi.close()
       p.close()
     }
@@ -138,6 +138,20 @@ class NativeErrorsSpec extends TestEnvironmentSpec {
       intercept[ExecutionException](mesh.get(-1)).getMessage should include("out of bounds")
       intercept[ExecutionException](mesh.get(mesh.size().toLong)).getMessage should include("out of bounds")
       mesh.get(mesh.size().toLong - 1) should be(mesh.asArray().last)
+      mesh.close()
+      pv.close()
+      pvi.close()
+      p.close()
+    }
+
+    it("should throw NoSuchElementException when TriangularMesh iterator is out of bounds") {
+      val p = Pipeline(jsonDelaunay)
+      p.execute()
+      val pvi = p.getPointViews()
+      val pv = pvi.next()
+      val mesh = pv.getTriangularMesh()
+      while (mesh.hasNext) mesh.next()
+      intercept[java.util.NoSuchElementException](mesh.next()).getMessage should include("out of bounds")
       mesh.close()
       pv.close()
       pvi.close()
