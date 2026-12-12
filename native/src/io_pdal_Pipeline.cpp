@@ -56,17 +56,6 @@ using pdal::pdal_error;
 std::mutex execute_mutex;
 
 /**
- * Thrown when a Java exception is already pending, the pending exception is propagated into the JVM as is.
- */
-struct pending_java_exception {};
-
-static void checkPendingException(JNIEnv *env)
-{
-    if (env->ExceptionCheck())
-        throw pending_java_exception();
-}
-
-/**
  * Converts io.pdal.PointBuffer objects into MemoryViewInputs, buffers are read in place.
  */
 static std::vector<MemoryViewInput> getMemoryViewInputs(JNIEnv *env, jobjectArray inputs)
@@ -177,17 +166,9 @@ JNIEXPORT void JNICALL Java_io_pdal_Pipeline_initialize
         {
             setHandle(env, obj, new PipelineExecutor(sjson, logLevel, getMemoryViewInputs(env, inputs)));
         }
-        catch (const pdal_error &pe)
+        catch (...)
         {
-            throwInitializationException(env, pe.what());
-        }
-        catch (const libpdaljava::java_error &je)
-        {
-            throwInitializationException(env, je.what());
-        }
-        catch (const pending_java_exception &)
-        {
-            // the Java exception is already pending
+            rethrowAsJavaException(env, "io/pdal/InitializationException");
         }
     }
 }
@@ -195,23 +176,21 @@ JNIEXPORT void JNICALL Java_io_pdal_Pipeline_initialize
 JNIEXPORT void JNICALL Java_io_pdal_Pipeline_close
   (JNIEnv *env, jobject obj)
 {
-    PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
-    setHandle<int>(env, obj, 0);
-    delete p;
+    delete releaseHandle<PipelineExecutor>(env, obj);
 }
 
 JNIEXPORT void JNICALL Java_io_pdal_Pipeline_execute
   (JNIEnv *env, jobject obj)
 {
-    PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
     try
     {
+        PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         std::lock_guard<std::mutex> lock (execute_mutex);
         p->execute();
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
     }
 }
 
@@ -223,9 +202,10 @@ JNIEXPORT jstring JNICALL Java_io_pdal_Pipeline_getSrsWKT2
         PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         return env->NewStringUTF(p->getSrsWKT2().c_str());
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        return throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }
 
@@ -237,9 +217,10 @@ JNIEXPORT jstring JNICALL Java_io_pdal_Pipeline_getPipeline
         PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         return env->NewStringUTF(p->getPipeline().c_str());
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        return throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }
 
@@ -252,9 +233,10 @@ JNIEXPORT jstring JNICALL Java_io_pdal_Pipeline_getMetadata
         PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         return env->NewStringUTF(p->getMetadata().c_str());
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        return throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }
 
@@ -266,9 +248,10 @@ JNIEXPORT jstring JNICALL Java_io_pdal_Pipeline_getSchema
         PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         return env->NewStringUTF(p->getSchema().c_str());
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        return throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }
 
@@ -280,17 +263,26 @@ JNIEXPORT jstring JNICALL Java_io_pdal_Pipeline_getQuickInfo
         PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         return env->NewStringUTF(p->getQuickInfo().c_str());
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        return throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }
 
 JNIEXPORT jint JNICALL Java_io_pdal_Pipeline_getLogLevelInt
   (JNIEnv *env, jobject obj)
 {
-    PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
-    return p->getLogLevel();
+    try
+    {
+        PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
+        return p->getLogLevel();
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return 0;
+    }
 }
 
 JNIEXPORT jobject JNICALL Java_io_pdal_Pipeline_getPointViews
@@ -311,8 +303,9 @@ JNIEXPORT jobject JNICALL Java_io_pdal_Pipeline_getPointViews
 
         return pvi;
     }
-    catch(const libpdaljava::java_error &je)
+    catch (...)
     {
-        return throwExecutionException(env, je.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }

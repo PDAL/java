@@ -34,15 +34,34 @@
 #include <jni.h>
 #include <string>
 
+#include "JavaExceptions.hpp"
+
 #ifndef _ACCESSORS_H_INCLUDED_
 #define _ACCESSORS_H_INCLUDED_
 
 jfieldID getHandleField(JNIEnv *, jobject);
 
+/**
+ * Returns the native object pointer, throws closed_handle_error if the object is already closed.
+ */
 template <typename T>
 T *getHandle(JNIEnv *env, jobject obj)
 {
     jlong handle = env->GetLongField(obj, getHandleField(env, obj));
+    if (handle == 0)
+        throw libpdaljava::closed_handle_error("Native object is already closed.");
+    return reinterpret_cast<T *>(handle);
+}
+
+/**
+ * Returns the native object pointer (NULL if the object is already closed) and resets the handle.
+ */
+template <typename T>
+T *releaseHandle(JNIEnv *env, jobject obj)
+{
+    jfieldID fid = getHandleField(env, obj);
+    jlong handle = env->GetLongField(obj, fid);
+    env->SetLongField(obj, fid, 0);
     return reinterpret_cast<T *>(handle);
 }
 

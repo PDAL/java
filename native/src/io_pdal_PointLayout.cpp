@@ -46,90 +46,128 @@ using std::string;
 JNIEXPORT jobjectArray JNICALL Java_io_pdal_PointLayout_dimTypes
   (JNIEnv *env, jobject obj)
 {
-    PointLayout *pl = getHandle<PointLayout>(env, obj);
-    DimTypeList dimTypes = pl->dimTypes();
-
-    jclass dtClass = env->FindClass("io/pdal/DimType");
-    jmethodID dtCtor = env->GetMethodID(dtClass, "<init>", "(Ljava/lang/String;Ljava/lang/String;)V");
-
-    jobjectArray result = env->NewObjectArray(dimTypes.size(), dtClass, NULL);
-
-    for (long i = 0; i < static_cast<long>(dimTypes.size()); i++)
+    try
     {
-        auto dt = dimTypes.at(i);
-        jstring id = env->NewStringUTF(pl->dimName(dt.m_id).c_str());
-        jstring type = env->NewStringUTF(pdal::Dimension::interpretationName(dt.m_type).c_str());
-        jobject element = env->NewObject(dtClass, dtCtor, id, type);
+        PointLayout *pl = getHandle<PointLayout>(env, obj);
+        DimTypeList dimTypes = pl->dimTypes();
 
-        env->SetObjectArrayElement(result, i, element);
+        jclass dtClass = env->FindClass("io/pdal/DimType");
+        jmethodID dtCtor = env->GetMethodID(dtClass, "<init>", "(Ljava/lang/String;Ljava/lang/String;)V");
 
-        env->DeleteLocalRef(element);
-        env->DeleteLocalRef(type);
-        env->DeleteLocalRef(id);
+        jobjectArray result = env->NewObjectArray(dimTypes.size(), dtClass, NULL);
+
+        for (long i = 0; i < static_cast<long>(dimTypes.size()); i++)
+        {
+            auto dt = dimTypes.at(i);
+            jstring id = env->NewStringUTF(pl->dimName(dt.m_id).c_str());
+            jstring type = env->NewStringUTF(pdal::Dimension::interpretationName(dt.m_type).c_str());
+            jobject element = env->NewObject(dtClass, dtCtor, id, type);
+
+            env->SetObjectArrayElement(result, i, element);
+
+            env->DeleteLocalRef(element);
+            env->DeleteLocalRef(type);
+            env->DeleteLocalRef(id);
+        }
+
+        return result;
     }
-
-    return result;
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return NULL;
+    }
 }
 
 JNIEXPORT jobject JNICALL Java_io_pdal_PointLayout_findDimType
   (JNIEnv *env, jobject obj, jstring jstr)
 {
-    string fid = JavaString(env, jstr).str();
-    PointLayout *pl = getHandle<PointLayout>(env, obj);
-    DimType dt = pl->findDimType(fid);
-    jstring id = env->NewStringUTF(pl->dimName(dt.m_id).c_str());
-    jstring type = env->NewStringUTF(pdal::Dimension::interpretationName(dt.m_type).c_str());
+    try
+    {
+        string fid = JavaString(env, jstr).str();
+        PointLayout *pl = getHandle<PointLayout>(env, obj);
+        DimType dt = pl->findDimType(fid);
+        jstring id = env->NewStringUTF(pl->dimName(dt.m_id).c_str());
+        jstring type = env->NewStringUTF(pdal::Dimension::interpretationName(dt.m_type).c_str());
 
-    jclass dtClass = env->FindClass("io/pdal/DimType");
-    jmethodID dtCtor = env->GetMethodID(dtClass, "<init>", "(Ljava/lang/String;Ljava/lang/String;)V");
-    jobject result = env->NewObject(dtClass, dtCtor, id, type);
+        jclass dtClass = env->FindClass("io/pdal/DimType");
+        jmethodID dtCtor = env->GetMethodID(dtClass, "<init>", "(Ljava/lang/String;Ljava/lang/String;)V");
+        jobject result = env->NewObject(dtClass, dtCtor, id, type);
 
-    return result;
+        return result;
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return NULL;
+    }
 }
 
 JNIEXPORT jlong JNICALL Java_io_pdal_PointLayout_dimSize__Ljava_lang_String_2
   (JNIEnv *env, jobject obj, jstring jstr)
 {
-    string fid = JavaString(env, jstr).str();
-    PointLayout *pl = getHandle<PointLayout>(env, obj);
+    try
+    {
+        string fid = JavaString(env, jstr).str();
+        PointLayout *pl = getHandle<PointLayout>(env, obj);
 
-    return pl->dimSize(pl->findDim(fid));
+        return pl->dimSize(pl->findDim(fid));
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return 0;
+    }
 }
 
 JNIEXPORT jlong JNICALL Java_io_pdal_PointLayout_dimPackedOffset__Ljava_lang_String_2
   (JNIEnv *env, jobject obj, jstring jstr)
 {
-    string fid = JavaString(env, jstr).str();
-    PointLayout *pl = getHandle<PointLayout>(env, obj);
-    DimType dimType = pl->findDimType(fid);
-    DimTypeList dims = pl->dimTypes();
-
-    auto it = std::find_if(dims.begin(), dims.end(), [&dimType, pl](const DimType& dt) {
-        return pl->dimName(dt.m_id) == pl->dimName(dimType.m_id);
-    });
-    auto index = std::distance(dims.begin(), it);
-    long offset = 0;
-
-    for(int i = 0; i < index; i++)
+    try
     {
-        offset += pl->dimSize(dims.at(i).m_id);
-    }
+        string fid = JavaString(env, jstr).str();
+        PointLayout *pl = getHandle<PointLayout>(env, obj);
+        DimType dimType = pl->findDimType(fid);
+        DimTypeList dims = pl->dimTypes();
 
-    return offset;
+        auto it = std::find_if(dims.begin(), dims.end(), [&dimType, pl](const DimType& dt) {
+            return pl->dimName(dt.m_id) == pl->dimName(dimType.m_id);
+        });
+        auto index = std::distance(dims.begin(), it);
+        long offset = 0;
+
+        for(int i = 0; i < index; i++)
+        {
+            offset += pl->dimSize(dims.at(i).m_id);
+        }
+
+        return offset;
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return 0;
+    }
 }
 
 JNIEXPORT jlong JNICALL Java_io_pdal_PointLayout_pointSize
   (JNIEnv *env, jobject obj)
 {
-    PointLayout *pl = getHandle<PointLayout>(env, obj);
-    return pl->pointSize();
+    try
+    {
+        PointLayout *pl = getHandle<PointLayout>(env, obj);
+        return pl->pointSize();
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return 0;
+    }
 }
 
 JNIEXPORT void JNICALL Java_io_pdal_PointLayout_close
   (JNIEnv *env, jobject obj)
 {
-    // A bit unclear why we can't remove this pointer, probably wrapping here makes sense as well
-    // PointLayout *pl = getHandle<PointLayout>(env, obj);
-    setHandle<int>(env, obj, 0);
-    // delete pl;
+    // PointLayout is owned by the PointTable, so only the handle is reset
+    releaseHandle<PointLayout>(env, obj);
 }

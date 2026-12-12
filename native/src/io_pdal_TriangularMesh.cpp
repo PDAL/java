@@ -45,44 +45,76 @@ using pdal::PointId;
 JNIEXPORT jint JNICALL Java_io_pdal_TriangularMesh_size
   (JNIEnv *env, jobject obj)
 {
-    TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
+    try
+    {
+        TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
 
-    return it->size();
+        return it->size();
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return 0;
+    }
 }
 
 JNIEXPORT jobject JNICALL Java_io_pdal_TriangularMesh_get
   (JNIEnv *env, jobject obj, jlong jidx)
 {
-    TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
-    Triangle triangle = it->get(static_cast<PointId>(jidx));
+    try
+    {
+        TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
+        Triangle triangle = it->get(static_cast<PointId>(jidx));
 
-    jclass jtClass = env->FindClass("io/pdal/Triangle");
-    jmethodID jtCtor = env->GetMethodID(jtClass, "<init>", "(III)V");
-    jobject jt = env->NewObject(jtClass, jtCtor, triangle.m_a, triangle.m_b, triangle.m_c);
+        jclass jtClass = env->FindClass("io/pdal/Triangle");
+        jmethodID jtCtor = env->GetMethodID(jtClass, "<init>", "(III)V");
+        jobject jt = env->NewObject(jtClass, jtCtor, triangle.m_a, triangle.m_b, triangle.m_c);
     
-    return jt;
+        return jt;
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return NULL;
+    }
 }
 
 JNIEXPORT jboolean JNICALL Java_io_pdal_TriangularMesh_hasNext
   (JNIEnv *env, jobject obj)
 {
-    TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
+    try
+    {
+        TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
 
-    return it->hasNext();
+        return it->hasNext();
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return JNI_FALSE;
+    }
 }
 
 JNIEXPORT jobject JNICALL Java_io_pdal_TriangularMesh_next__
   (JNIEnv *env, jobject obj)
 {
-    TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
+    try
+    {
+        TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
 
-    Triangle triangle = it->next();
+        Triangle triangle = it->next();
 
-    jclass jtClass = env->FindClass("io/pdal/Triangle");
-    jmethodID jtCtor = env->GetMethodID(jtClass, "<init>", "(III)V");
-    jobject jt = env->NewObject(jtClass, jtCtor, triangle.m_a, triangle.m_b, triangle.m_c);
+        jclass jtClass = env->FindClass("io/pdal/Triangle");
+        jmethodID jtCtor = env->GetMethodID(jtClass, "<init>", "(III)V");
+        jobject jt = env->NewObject(jtClass, jtCtor, triangle.m_a, triangle.m_b, triangle.m_c);
 
-    return jt;
+        return jt;
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return NULL;
+    }
 }
 
 /*
@@ -93,32 +125,38 @@ JNIEXPORT jobject JNICALL Java_io_pdal_TriangularMesh_next__
 JNIEXPORT jobjectArray JNICALL Java_io_pdal_TriangularMesh_asArray
   (JNIEnv *env, jobject obj)
 {
-    TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
-
-    jclass jtClass = env->FindClass("io/pdal/Triangle");
-    jmethodID jtCtor = env->GetMethodID(jtClass, "<init>", "(III)V");
-
-    int size = it->size();
-    jobjectArray result = env->NewObjectArray(size, jtClass, NULL);
-
-    for (int i = 0; i < size; i++)
+    try
     {
-        Triangle triangle = it->get(static_cast<PointId>(i));
-        jobject element = env->NewObject(jtClass, jtCtor, triangle.m_a, triangle.m_b, triangle.m_c);
+        TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
 
-        env->SetObjectArrayElement(result, i, element);
+        jclass jtClass = env->FindClass("io/pdal/Triangle");
+        jmethodID jtCtor = env->GetMethodID(jtClass, "<init>", "(III)V");
 
-        env->DeleteLocalRef(element);
+        int size = it->size();
+        jobjectArray result = env->NewObjectArray(size, jtClass, NULL);
+
+        for (int i = 0; i < size; i++)
+        {
+            Triangle triangle = it->get(static_cast<PointId>(i));
+            jobject element = env->NewObject(jtClass, jtCtor, triangle.m_a, triangle.m_b, triangle.m_c);
+
+            env->SetObjectArrayElement(result, i, element);
+
+            env->DeleteLocalRef(element);
+        }
+
+        return result;
     }
-
-    return result;
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return NULL;
+    }
 }
 
 
 JNIEXPORT void JNICALL Java_io_pdal_TriangularMesh_close
   (JNIEnv *env, jobject obj)
 {
-    TriangularMeshIterator *it = getHandle<TriangularMeshIterator>(env, obj);
-    setHandle<int>(env, obj, 0);
-    delete it;
+    delete releaseHandle<TriangularMeshIterator>(env, obj);
 }
