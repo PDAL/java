@@ -188,6 +188,12 @@ class MemoryViewSpec extends TestEnvironmentSpec {
       intercept[InitializationException](Pipeline(json, Seq(PointBuffer(xyzBuffer(xyzPoints), xyzDimTypes))))
     }
 
+    it("should throw InitializationException when inputs contain nulls") {
+      intercept[InitializationException](Pipeline(rangeJson, Seq(null: PointBuffer))).getMessage should include(
+        "should not contain nulls"
+      )
+    }
+
     it("should throw InitializationException when dim type is not supported") {
       val dimTypes = new util.HashMap[String, SizedDimType](xyzDimTypes)
       dimTypes.put("Z",

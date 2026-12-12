@@ -37,12 +37,18 @@ jstring throwInitializationException(JNIEnv *env, const char *message)
 {
     jclass Exception = env->FindClass("io/pdal/InitializationException");
     env->ThrowNew(Exception, message);
-    return env->NewStringUTF(message);
+    env->DeleteLocalRef(Exception);
+    // no JNI calls (except a few cleanup ones) are allowed while the exception is pending,
+    // the return value is ignored by the JVM
+    return NULL;
 }
 
 jstring throwExecutionException(JNIEnv *env, const char *message)
 {
     jclass Exception = env->FindClass("io/pdal/ExecutionException");
     env->ThrowNew(Exception, message);
-    return env->NewStringUTF(message);
+    env->DeleteLocalRef(Exception);
+    // no JNI calls (except a few cleanup ones) are allowed while the exception is pending,
+    // the return value is ignored by the JVM
+    return NULL;
 }

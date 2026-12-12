@@ -52,4 +52,29 @@ void setHandle(JNIEnv *env, jobject obj, T *t)
     jlong handle = reinterpret_cast<jlong>(t);
     env->SetLongField(obj, getHandleField(env, obj), handle);
 }
+
+/**
+ * Java String UTF chars holder, releases chars acquired via GetStringUTFChars on destruction
+ */
+class JavaString
+{
+public:
+    JavaString(JNIEnv *env, jstring jstr)
+        : m_env(env), m_jstr(jstr), m_chars(jstr == NULL ? NULL : env->GetStringUTFChars(jstr, 0))
+    { }
+    ~JavaString()
+    {
+        if (m_chars != NULL)
+            m_env->ReleaseStringUTFChars(m_jstr, m_chars);
+    }
+    JavaString(const JavaString&) = delete;
+    JavaString& operator=(const JavaString&) = delete;
+
+    std::string str() const { return m_chars == NULL ? std::string() : std::string(m_chars); }
+
+private:
+    JNIEnv *m_env;
+    jstring m_jstr;
+    const char *m_chars;
+};
 #endif

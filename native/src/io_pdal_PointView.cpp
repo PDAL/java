@@ -69,18 +69,22 @@ using std::string;
 /// \param[in] dimTypes  Vector of DimTypes
 void convertDimTypeJavaArrayToVector(JNIEnv *env, jobjectArray dims, size_t *pointSize, DimTypeList *dimTypes, PointLayoutPtr pl) 
 {
-    for (jint i = 0; i < env->GetArrayLength(dims); i++) 
+    jsize length = env->GetArrayLength(dims);
+    for (jsize i = 0; i < length; i++) 
     {
-        jobject jDimType = reinterpret_cast<jobject>(env->GetObjectArrayElement(dims, i));
+        jobject jDimType = env->GetObjectArrayElement(dims, i);
         jclass cDimType = env->GetObjectClass(jDimType);
         jfieldID fid = env->GetFieldID(cDimType, "id", "Ljava/lang/String;");
-        jfieldID ftype = env->GetFieldID(cDimType, "type", "Ljava/lang/String;");
 
         jstring jid = reinterpret_cast<jstring>(env->GetObjectField(jDimType, fid));
-        DimType dimType = pl->findDimType(string(env->GetStringUTFChars(jid, 0)));
+        DimType dimType = pl->findDimType(JavaString(env, jid).str());
 
         *pointSize += pl->dimSize(dimType.m_id);
-        dimTypes->insert(dimTypes->begin() + i, dimType);
+        dimTypes->push_back(dimType);
+
+        env->DeleteLocalRef(jid);
+        env->DeleteLocalRef(cDimType);
+        env->DeleteLocalRef(jDimType);
     }
 }
 
@@ -166,14 +170,12 @@ JNIEXPORT jbyteArray JNICALL Java_io_pdal_PointView_getPackedPoint__J_3Lio_pdal_
     // calculate result buffer length (for one point) and get dimTypes
     convertDimTypeJavaArrayToVector(env, dims, &pointSize, &dimTypes, pl);
 
-    char *buf = new char[pointSize];
+    std::vector<char> buf(pointSize);
 
-    pv->getPackedPoint(dimTypes, idx, buf);
+    pv->getPackedPoint(dimTypes, idx, buf.data());
 
     jbyteArray array = env->NewByteArray(pointSize);
-    env->SetByteArrayRegion (array, 0, pointSize, reinterpret_cast<jbyte *>(buf));
-
-    delete[] buf;
+    env->SetByteArrayRegion (array, 0, pointSize, reinterpret_cast<jbyte *>(buf.data()));
 
     return array;
 }
@@ -195,17 +197,15 @@ JNIEXPORT jbyteArray JNICALL Java_io_pdal_PointView_getPackedPoints___3Lio_pdal_
 
     // reading all points
     size_t bufSize = pointSize * pv->size();
-    char *buf = new char[bufSize];
+    std::vector<char> buf(bufSize);
 
     for (PointId idx = 0; idx < pv->size(); idx++) 
     {
-        appendPackedPoint(pv, dimTypes, idx, pointSize, buf);
+        appendPackedPoint(pv, dimTypes, idx, pointSize, buf.data());
     }
 
     jbyteArray array = env->NewByteArray(bufSize);
-    env->SetByteArrayRegion (array, 0, bufSize, reinterpret_cast<jbyte *>(buf));
-
-    delete[] buf;
+    env->SetByteArrayRegion (array, 0, bufSize, reinterpret_cast<jbyte *>(buf.data()));
 
     return array;
 }
@@ -215,7 +215,7 @@ JNIEXPORT jobject JNICALL Java_io_pdal_PointView_getTriangularMesh__Ljava_lang_S
 {
     PointViewRawPtr *pvrp = getHandle<PointViewRawPtr>(env, obj);
     PointViewPtr pv = pvrp->shared_pointer;
-    string cname = string(env->GetStringUTFChars(name, 0));
+    string cname = JavaString(env, name).str();
 
     TriangularMesh *m = pv->mesh(cname);
     
@@ -239,7 +239,7 @@ JNIEXPORT jobject JNICALL Java_io_pdal_PointView_getTriangularMesh__Ljava_lang_S
 JNIEXPORT jdoubleArray JNICALL Java_io_pdal_PointView_rasterizeTriangularMesh___3DIILio_pdal_DimType_2Ljava_lang_String_2
   (JNIEnv *env, jobject obj, jdoubleArray extent, jint cols, jint rows, jobject jDimType, jstring name)
 {
-    string cname = string(env->GetStringUTFChars(name, 0));
+    string cname = JavaString(env, name).str();
 
     PointViewRawPtr *pvrp = getHandle<PointViewRawPtr>(env, obj);
     PointViewPtr pv = pvrp->shared_pointer;
@@ -248,7 +248,7 @@ JNIEXPORT jdoubleArray JNICALL Java_io_pdal_PointView_rasterizeTriangularMesh___
     if(mesh == NULL)
     {
         throwExecutionException(env, "No mesh was generated. Check that the appropriate filter is a part of a PDAL Pipeline.");
-        return env->NewDoubleArray(0);
+        return NULL;
     }
 
     jclass cDimType = env->GetObjectClass(jDimType);
@@ -256,7 +256,7 @@ JNIEXPORT jdoubleArray JNICALL Java_io_pdal_PointView_rasterizeTriangularMesh___
     jstring jid = reinterpret_cast<jstring>(env->GetObjectField(jDimType, fid));
     
     PointLayoutPtr pl = pv->layout();
-    DimType dimType = pl->findDimType(string(env->GetStringUTFChars(jid, 0)));
+    DimType dimType = pl->findDimType(JavaString(env, jid).str());
     Id dimId = dimType.m_id;
 
     int size = mesh->size();
@@ -277,8 +277,7 @@ JNIEXPORT jdoubleArray JNICALL Java_io_pdal_PointView_rasterizeTriangularMesh___
 
     jdoubleArray result = env->NewDoubleArray(length);
 
-    double *buffer = new double[length];
-    std::fill(buffer, buffer + length, strtod("NaN", NULL));
+    std::vector<double> buffer(length, strtod("NaN", NULL));
 
     for (int id = 0; id < size; id++)
     {
@@ -397,9 +396,7 @@ JNIEXPORT jdoubleArray JNICALL Java_io_pdal_PointView_rasterizeTriangularMesh___
         }
     }
 
-    env->SetDoubleArrayRegion(result, 0, length, buffer);
-
-    delete[] buffer;
+    env->SetDoubleArrayRegion(result, 0, length, buffer.data());
 
     return result;
 }

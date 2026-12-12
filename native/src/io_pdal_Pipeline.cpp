@@ -56,6 +56,17 @@ using pdal::pdal_error;
 std::mutex execute_mutex;
 
 /**
+ * Thrown when a Java exception is already pending, the pending exception is propagated into the JVM as is.
+ */
+struct pending_java_exception {};
+
+static void checkPendingException(JNIEnv *env)
+{
+    if (env->ExceptionCheck())
+        throw pending_java_exception();
+}
+
+/**
  * Converts io.pdal.PointBuffer objects into MemoryViewInputs, buffers are read in place.
  */
 static std::vector<MemoryViewInput> getMemoryViewInputs(JNIEnv *env, jobjectArray inputs)
@@ -73,12 +84,17 @@ static std::vector<MemoryViewInput> getMemoryViewInputs(JNIEnv *env, jobjectArra
     jmethodID midDimTypeNames = env->GetMethodID(c, "dimTypeNames", "()[Ljava/lang/String;");
     jmethodID midDimSizes = env->GetMethodID(c, "dimSizes", "()[J");
     jmethodID midDimOffsets = env->GetMethodID(c, "dimOffsets", "()[J");
+    env->DeleteLocalRef(c);
 
     jsize inputsLength = env->GetArrayLength(inputs);
     for (jsize i = 0; i < inputsLength; i++)
     {
         jobject input = env->GetObjectArrayElement(inputs, i);
+        if (input == NULL)
+            throw java_error("Pipeline inputs should not contain nulls.");
+
         jobject buffer = env->CallObjectMethod(input, midBuffer);
+        checkPendingException(env);
 
         char *address = static_cast<char *>(env->GetDirectBufferAddress(buffer));
         if (address == NULL)
@@ -86,48 +102,47 @@ static std::vector<MemoryViewInput> getMemoryViewInputs(JNIEnv *env, jobjectArra
 
         MemoryViewInput mvi;
         jint offset = env->CallIntMethod(input, midOffset);
+        checkPendingException(env);
         mvi.m_base = address + offset;
         mvi.m_count = env->CallIntMethod(input, midLength);
+        checkPendingException(env);
         mvi.m_pointSize = env->CallIntMethod(input, midPointSize);
+        checkPendingException(env);
 
         if (offset + mvi.m_count * mvi.m_pointSize > (size_t) env->GetDirectBufferCapacity(buffer))
             throw java_error("PointBuffer points are out of the ByteBuffer capacity.");
 
         jobjectArray dimNames = reinterpret_cast<jobjectArray>(env->CallObjectMethod(input, midDimNames));
+        checkPendingException(env);
         jobjectArray dimTypeNames = reinterpret_cast<jobjectArray>(env->CallObjectMethod(input, midDimTypeNames));
+        checkPendingException(env);
         jlongArray dimSizes = reinterpret_cast<jlongArray>(env->CallObjectMethod(input, midDimSizes));
+        checkPendingException(env);
         jlongArray dimOffsets = reinterpret_cast<jlongArray>(env->CallObjectMethod(input, midDimOffsets));
+        checkPendingException(env);
 
         jsize dimsLength = env->GetArrayLength(dimNames);
-        jlong *sizes = env->GetLongArrayElements(dimSizes, 0);
-        jlong *offsets = env->GetLongArrayElements(dimOffsets, 0);
+        std::vector<jlong> sizes(dimsLength);
+        std::vector<jlong> offsets(dimsLength);
+        env->GetLongArrayRegion(dimSizes, 0, dimsLength, sizes.data());
+        env->GetLongArrayRegion(dimOffsets, 0, dimsLength, offsets.data());
 
         for (jsize j = 0; j < dimsLength; j++)
         {
             jstring jname = reinterpret_cast<jstring>(env->GetObjectArrayElement(dimNames, j));
             jstring jtype = reinterpret_cast<jstring>(env->GetObjectArrayElement(dimTypeNames, j));
-            const char *cname = env->GetStringUTFChars(jname, 0);
-            const char *ctype = env->GetStringUTFChars(jtype, 0);
-            std::string name(cname);
-            std::string typeName(ctype);
-            env->ReleaseStringUTFChars(jname, cname);
-            env->ReleaseStringUTFChars(jtype, ctype);
+            std::string name = JavaString(env, jname).str();
+            std::string typeName = JavaString(env, jtype).str();
             env->DeleteLocalRef(jname);
             env->DeleteLocalRef(jtype);
 
             pdal::Dimension::Type type = pdal::Dimension::type(typeName);
             if (type == pdal::Dimension::Type::None || pdal::Dimension::size(type) != (size_t) sizes[j])
-            {
-                env->ReleaseLongArrayElements(dimSizes, sizes, JNI_ABORT);
-                env->ReleaseLongArrayElements(dimOffsets, offsets, JNI_ABORT);
                 throw java_error("Unsupported type '" + typeName + "' of the dim '" + name + "'.");
-            }
 
             mvi.m_fields.push_back({ name, type, (size_t) offsets[j] });
         }
 
-        env->ReleaseLongArrayElements(dimSizes, sizes, JNI_ABORT);
-        env->ReleaseLongArrayElements(dimOffsets, offsets, JNI_ABORT);
         env->DeleteLocalRef(dimNames);
         env->DeleteLocalRef(dimTypeNames);
         env->DeleteLocalRef(dimSizes);
@@ -156,9 +171,7 @@ JNIEXPORT void JNICALL Java_io_pdal_Pipeline_initialize
     }
     else
     {
-        const char *cjson = env->GetStringUTFChars(json, 0);
-        std::string sjson(cjson);
-        env->ReleaseStringUTFChars(json, cjson);
+        std::string sjson = JavaString(env, json).str();
 
         try
         {
@@ -171,6 +184,10 @@ JNIEXPORT void JNICALL Java_io_pdal_Pipeline_initialize
         catch (const libpdaljava::java_error &je)
         {
             throwInitializationException(env, je.what());
+        }
+        catch (const pending_java_exception &)
+        {
+            // the Java exception is already pending
         }
     }
 }
