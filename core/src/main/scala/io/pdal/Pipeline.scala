@@ -26,14 +26,23 @@ package io.pdal
 
 import com.github.sbt.jni.syntax.NativeLoader
 
-class Pipeline private (val json: String, val logLevel: Int) extends Native {
+/**
+ * PDAL Pipeline, inputs are in-memory packed points that are read via readers.memoryview stages attached to the root
+ * stage of the pipeline, in this case the pipeline json should not contain readers.
+ */
+class Pipeline private (val json: String, val logLevel: Int, private[pdal] val inputs: Array[PointBuffer])
+    extends Native {
   Pipeline // reference companion object so nativeLoader loads the JNI native libraries
 
   def this(json: String, logLevel: LogLevel.Value = LogLevel.Error) = {
-    this(json, logLevel.id); initialize()
+    this(json, logLevel.id, Array.empty[PointBuffer]); initialize(inputs)
   }
 
-  @native private def initialize(): Unit
+  def this(json: String, inputs: Array[PointBuffer], logLevel: LogLevel.Value) = {
+    this(json, logLevel.id, inputs); initialize(inputs)
+  }
+
+  @native private def initialize(inputs: Array[PointBuffer]): Unit
   @native def execute(): Unit
   @native def getPointViews(): PointViewIterator
   @native def close(): Unit
@@ -50,4 +59,13 @@ class Pipeline private (val json: String, val logLevel: Int) extends Native {
 object Pipeline extends NativeLoader("pdaljni.2.10") {
   def apply(json: String, logLevel: LogLevel.Value = LogLevel.Error): Pipeline =
     new Pipeline(json, logLevel)
+
+  def apply(json: String, inputs: Seq[PointBuffer]): Pipeline = apply(json, inputs, LogLevel.Error)
+  def apply(json: String, inputs: Seq[PointBuffer], logLevel: LogLevel.Value): Pipeline =
+    new Pipeline(json, inputs.toArray, logLevel)
+
+  def apply(json: String, inputs: Seq[PointCloud])(implicit d: DummyImplicit): Pipeline =
+    apply(json, inputs, LogLevel.Error)
+  def apply(json: String, inputs: Seq[PointCloud], logLevel: LogLevel.Value)(implicit d: DummyImplicit): Pipeline =
+    apply(json, inputs.map(PointBuffer(_)), logLevel)
 }

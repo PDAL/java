@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Added
 
+- Pipeline in-memory inputs via readers.memoryview [#22](https://github.com/pdal/java/issues/22) (@pomadchin)
+- Windows Cross Build [#120](https://github.com/pdal/java/pull/120) (@pomadchin)
+
+## Changed
+
+- SBT2 as a primary build tool for the project [#119](https://github.com/pdal/java/pull/119) (@pomadchin)
+
+## [2.10.0] - 2026-09-21
+## Added
+
 - PDAL 2.10.x [#117](https://github.com/pdal/java/pull/117) (@pomadchin)
 
 ## [2.9.0] - 2026-09-21
@@ -194,7 +204,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Moved from the PDAL repo and established own lifecycle.
 
-[Unreleased]: https://github.com/PDAL/java/compare/v2.9.0...HEAD
+[Unreleased]: https://github.com/PDAL/java/compare/v2.10.0...HEAD
+[2.10.0]: https://github.com/PDAL/java/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/PDAL/java/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/PDAL/java/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/PDAL/java/compare/v2.6.3...v2.7.0
