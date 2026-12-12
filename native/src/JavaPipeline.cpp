@@ -58,13 +58,48 @@ void CountPointTable::reset()
     FixedPointTable::reset();
 }
 
-PipelineExecutor::PipelineExecutor(string const& json, int level)
+PipelineExecutor::PipelineExecutor(string const& json, int level, vector<MemoryViewInput> const& inputs)
 {
     setLogLevel(level);
 
     stringstream strm;
     strm << json;
     m_manager.readPipeline(strm);
+
+    addMemoryViewReaders(inputs);
+}
+
+void PipelineExecutor::addMemoryViewReaders(vector<MemoryViewInput> const& inputs)
+{
+    if (inputs.empty())
+        return;
+
+    vector<Stage *> roots = m_manager.roots();
+    if (roots.size() != 1)
+        throw java_error("Pipeline with inputs must contain a single root stage.");
+    if (dynamic_cast<pdal::Reader *>(roots[0]))
+        throw java_error("Pipeline with inputs should not contain readers.");
+
+    for (auto const& input: inputs)
+    {
+        Stage& s = m_manager.makeReader("", "readers.memoryview");
+        pdal::MemoryViewReader& r = dynamic_cast<pdal::MemoryViewReader &>(s);
+        for (auto const& f: input.m_fields)
+            r.pushField(f);
+
+        // MemoryViewReader calls the incrementer with sequential point ids starting from 0 on each execution
+        char *base = input.m_base;
+        point_count_t count = input.m_count;
+        size_t pointSize = input.m_pointSize;
+        r.setIncrementer([base, count, pointSize](PointId id) -> char *
+        {
+            return id < count ? base + id * pointSize : nullptr;
+        });
+
+        roots[0]->setInput(r);
+    }
+
+    m_manager.validateStageOptions();
 }
 
 point_count_t PipelineExecutor::execute()

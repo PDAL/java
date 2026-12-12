@@ -38,9 +38,11 @@
 #include <pdal/PipelineWriter.hpp>
 #include <pdal/Stage.hpp>
 #include <pdal/util/Utils.hpp>
+#include <pdal/io/MemoryViewReader.hpp>
 
 #include <string>
 #include <sstream>
+#include <vector>
 #undef toupper
 #undef tolower
 #undef isspace
@@ -62,9 +64,17 @@ public:
         {}
 };
 
+struct MemoryViewInput
+{
+    char *m_base;
+    point_count_t m_count;
+    size_t m_pointSize;
+    std::vector<pdal::MemoryViewReader::Field> m_fields;
+};
+
 class PDAL_DLL PipelineExecutor {
 public:
-    PipelineExecutor(std::string const& json, int level);
+    PipelineExecutor(std::string const& json, int level, std::vector<MemoryViewInput> const& inputs = {});
     virtual ~PipelineExecutor() = default;
 
     point_count_t execute();
@@ -89,6 +99,7 @@ private:
     pdal::LogLevel m_logLevel;
 
     void setLogLevel(int level);
+    void addMemoryViewReaders(std::vector<MemoryViewInput> const& inputs);
 };
 
 class CountPointTable : public pdal::FixedPointTable

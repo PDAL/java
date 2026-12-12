@@ -176,6 +176,54 @@ pvs.close();
 pipeline.close();
 ```
 
+### PDAL Core in-memory inputs (Scala 2.x / 3.x)
+
+Points that are already in memory can be passed into the Pipeline as inputs, they are read via
+[readers.memoryview](https://pdal.io/en/stable/stages/readers.memoryview.html) stages that are attached
+to the root stage of the pipeline, so the pipeline json should not contain readers.
+
+```scala
+import io.pdal._
+
+import java.nio.{ByteBuffer, ByteOrder}
+import java.util
+
+// packed points layout, dims should contain all of X, Y and Z
+val dimTypes = new util.HashMap[String, SizedDimType]()
+dimTypes.put("X", SizedDimType(DimType.X, java.lang.Double.BYTES, 0))
+dimTypes.put("Y", SizedDimType(DimType.Y, java.lang.Double.BYTES, java.lang.Double.BYTES))
+dimTypes.put("Z", SizedDimType(DimType.Z, java.lang.Double.BYTES, 2 * java.lang.Double.BYTES))
+
+// PointBuffer requires a direct ByteBuffer in the native byte order, it is passed into PDAL with no copy
+val buffer = ByteBuffer.allocateDirect(points.length * 3 * java.lang.Double.BYTES).order(ByteOrder.nativeOrder())
+points.foreach { case (x, y, z) => buffer.putDouble(x).putDouble(y).putDouble(z) }
+buffer.flip()
+
+val json =
+  """
+     |{
+     |  "pipeline" : [
+     |    {
+     |      "type" : "filters.reprojection",
+     |      "in_srs" : "EPSG:4326",
+     |      "out_srs" : "EPSG:3857"
+     |    },
+     |    {
+     |      "filename" : "/path/to/new/las",
+     |      "type" : "writers.las"
+     |    }
+     |  ]
+     |}
+  """.stripMargin
+
+val pipeline = Pipeline(json, inputs = Seq(PointBuffer(buffer, dimTypes)))
+// it is also possible to pass PointClouds, they are copied into direct buffers
+// val pipeline = Pipeline(json, inputs = Seq(pointCloud))
+
+pipeline.execute()
+pipeline.close()
+```
+
 ### PDAL Scala
 
 ```scala

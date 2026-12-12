@@ -10,10 +10,10 @@ extern "C" {
 /*
  * Class:      io_pdal_Pipeline
  * Method:     initialize
- * Signature:  ()V
+ * Signature:  ([Lio/pdal/PointBuffer;)V
  */
 JNIEXPORT void JNICALL Java_io_pdal_Pipeline_initialize
-  (JNIEnv *, jobject);
+  (JNIEnv *, jobject, jobjectArray);
 
 /*
  * Class:      io_pdal_Pipeline

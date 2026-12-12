@@ -42,6 +42,8 @@
 #include "JavaExceptions.hpp"
 #include "Accessors.hpp"
 
+using libpdaljava::java_error;
+using libpdaljava::MemoryViewInput;
 using libpdaljava::PipelineExecutor;
 using libpdaljava::PointViewIterator;
 
@@ -53,8 +55,94 @@ using pdal::pdal_error;
 
 std::mutex execute_mutex;
 
+/**
+ * Converts io.pdal.PointBuffer objects into MemoryViewInputs, buffers are read in place.
+ */
+static std::vector<MemoryViewInput> getMemoryViewInputs(JNIEnv *env, jobjectArray inputs)
+{
+    std::vector<MemoryViewInput> result;
+    if (inputs == NULL)
+        return result;
+
+    jclass c = env->FindClass("io/pdal/PointBuffer");
+    jmethodID midBuffer = env->GetMethodID(c, "buffer", "()Ljava/nio/ByteBuffer;");
+    jmethodID midOffset = env->GetMethodID(c, "offset", "()I");
+    jmethodID midLength = env->GetMethodID(c, "length", "()I");
+    jmethodID midPointSize = env->GetMethodID(c, "pointSize", "()I");
+    jmethodID midDimNames = env->GetMethodID(c, "dimNames", "()[Ljava/lang/String;");
+    jmethodID midDimTypeNames = env->GetMethodID(c, "dimTypeNames", "()[Ljava/lang/String;");
+    jmethodID midDimSizes = env->GetMethodID(c, "dimSizes", "()[J");
+    jmethodID midDimOffsets = env->GetMethodID(c, "dimOffsets", "()[J");
+
+    jsize inputsLength = env->GetArrayLength(inputs);
+    for (jsize i = 0; i < inputsLength; i++)
+    {
+        jobject input = env->GetObjectArrayElement(inputs, i);
+        jobject buffer = env->CallObjectMethod(input, midBuffer);
+
+        char *address = static_cast<char *>(env->GetDirectBufferAddress(buffer));
+        if (address == NULL)
+            throw java_error("PointBuffer requires a direct ByteBuffer.");
+
+        MemoryViewInput mvi;
+        jint offset = env->CallIntMethod(input, midOffset);
+        mvi.m_base = address + offset;
+        mvi.m_count = env->CallIntMethod(input, midLength);
+        mvi.m_pointSize = env->CallIntMethod(input, midPointSize);
+
+        if (offset + mvi.m_count * mvi.m_pointSize > (size_t) env->GetDirectBufferCapacity(buffer))
+            throw java_error("PointBuffer points are out of the ByteBuffer capacity.");
+
+        jobjectArray dimNames = reinterpret_cast<jobjectArray>(env->CallObjectMethod(input, midDimNames));
+        jobjectArray dimTypeNames = reinterpret_cast<jobjectArray>(env->CallObjectMethod(input, midDimTypeNames));
+        jlongArray dimSizes = reinterpret_cast<jlongArray>(env->CallObjectMethod(input, midDimSizes));
+        jlongArray dimOffsets = reinterpret_cast<jlongArray>(env->CallObjectMethod(input, midDimOffsets));
+
+        jsize dimsLength = env->GetArrayLength(dimNames);
+        jlong *sizes = env->GetLongArrayElements(dimSizes, 0);
+        jlong *offsets = env->GetLongArrayElements(dimOffsets, 0);
+
+        for (jsize j = 0; j < dimsLength; j++)
+        {
+            jstring jname = reinterpret_cast<jstring>(env->GetObjectArrayElement(dimNames, j));
+            jstring jtype = reinterpret_cast<jstring>(env->GetObjectArrayElement(dimTypeNames, j));
+            const char *cname = env->GetStringUTFChars(jname, 0);
+            const char *ctype = env->GetStringUTFChars(jtype, 0);
+            std::string name(cname);
+            std::string typeName(ctype);
+            env->ReleaseStringUTFChars(jname, cname);
+            env->ReleaseStringUTFChars(jtype, ctype);
+            env->DeleteLocalRef(jname);
+            env->DeleteLocalRef(jtype);
+
+            pdal::Dimension::Type type = pdal::Dimension::type(typeName);
+            if (type == pdal::Dimension::Type::None || pdal::Dimension::size(type) != (size_t) sizes[j])
+            {
+                env->ReleaseLongArrayElements(dimSizes, sizes, JNI_ABORT);
+                env->ReleaseLongArrayElements(dimOffsets, offsets, JNI_ABORT);
+                throw java_error("Unsupported type '" + typeName + "' of the dim '" + name + "'.");
+            }
+
+            mvi.m_fields.push_back({ name, type, (size_t) offsets[j] });
+        }
+
+        env->ReleaseLongArrayElements(dimSizes, sizes, JNI_ABORT);
+        env->ReleaseLongArrayElements(dimOffsets, offsets, JNI_ABORT);
+        env->DeleteLocalRef(dimNames);
+        env->DeleteLocalRef(dimTypeNames);
+        env->DeleteLocalRef(dimSizes);
+        env->DeleteLocalRef(dimOffsets);
+        env->DeleteLocalRef(buffer);
+        env->DeleteLocalRef(input);
+
+        result.push_back(mvi);
+    }
+
+    return result;
+}
+
 JNIEXPORT void JNICALL Java_io_pdal_Pipeline_initialize
-  (JNIEnv *env, jobject obj)
+  (JNIEnv *env, jobject obj, jobjectArray inputs)
 {
     jclass c = env->GetObjectClass(obj);
     jfieldID fidJson = env->GetFieldID(c, "json", "Ljava/lang/String;");
@@ -68,13 +156,21 @@ JNIEXPORT void JNICALL Java_io_pdal_Pipeline_initialize
     }
     else
     {
+        const char *cjson = env->GetStringUTFChars(json, 0);
+        std::string sjson(cjson);
+        env->ReleaseStringUTFChars(json, cjson);
+
         try
         {
-            setHandle(env, obj, new PipelineExecutor(std::string(env->GetStringUTFChars(json, 0)), logLevel));
+            setHandle(env, obj, new PipelineExecutor(sjson, logLevel, getMemoryViewInputs(env, inputs)));
         }
         catch (const pdal_error &pe)
         {
             throwInitializationException(env, pe.what());
+        }
+        catch (const libpdaljava::java_error &je)
+        {
+            throwInitializationException(env, je.what());
         }
     }
 }
