@@ -34,12 +34,53 @@
 #pragma once
 
 #include <jni.h>
+#include <stdexcept>
+#include <string>
 
 #ifndef _JAVAEXCEPTIONS_H_INCLUDED_
 #define _JAVAEXCEPTIONS_H_INCLUDED_
 
+namespace libpdaljava
+{
+/**
+ * Thrown when a Java exception is already pending, the pending exception is propagated into the JVM as is.
+ */
+struct pending_java_exception {};
+
+/**
+ * Thrown when a native object is accessed after it was closed, becomes java.lang.IllegalStateException.
+ */
+class closed_handle_error : public std::runtime_error
+{
+public:
+    inline closed_handle_error(std::string const& msg) : std::runtime_error(msg)
+        {}
+};
+
+/**
+ * Thrown when an iterator has no more elements, becomes java.util.NoSuchElementException.
+ */
+class no_such_element_error : public std::runtime_error
+{
+public:
+    inline no_such_element_error(std::string const& msg) : std::runtime_error(msg)
+        {}
+};
+}
+
 jstring throwInitializationException(JNIEnv *env, const char *message);
 
 jstring throwExecutionException(JNIEnv *env, const char *message);
+
+/**
+ * Throws pending_java_exception if a Java exception is pending.
+ */
+void checkPendingException(JNIEnv *env);
+
+/**
+ * Converts the C++ exception that is currently being handled into a pending Java exception,
+ * should be called only from a catch block. Exceptions not handled explicitly become exceptionClass.
+ */
+void rethrowAsJavaException(JNIEnv *env, const char *exceptionClass = "io/pdal/ExecutionException");
 
 #endif

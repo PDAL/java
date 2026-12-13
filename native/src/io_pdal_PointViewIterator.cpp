@@ -44,32 +44,46 @@ using libpdaljava::PointViewRawPtr;
 JNIEXPORT jboolean JNICALL Java_io_pdal_PointViewIterator_hasNext
   (JNIEnv *env, jobject obj)
 {
-    PointViewIterator *it = getHandle<PointViewIterator>(env, obj);
-    return it->hasNext();
+    try
+    {
+        PointViewIterator *it = getHandle<PointViewIterator>(env, obj);
+        return it->hasNext();
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return JNI_FALSE;
+    }
 }
 
 JNIEXPORT jobject JNICALL Java_io_pdal_PointViewIterator_next__
   (JNIEnv *env, jobject obj)
 {
-    PointViewIterator *it = getHandle<PointViewIterator>(env, obj);
+    try
+    {
+        PointViewIterator *it = getHandle<PointViewIterator>(env, obj);
 
-    PointViewPtr pvptr = it->next();
+        PointViewPtr pvptr = it->next();
 
-    jclass jpvClass = env->FindClass("io/pdal/PointView");
-    jmethodID jpvCtor = env->GetMethodID(jpvClass, "<init>", "()V");
-    jobject jpv = env->NewObject(jpvClass, jpvCtor);
+        jclass jpvClass = env->FindClass("io/pdal/PointView");
+        jmethodID jpvCtor = env->GetMethodID(jpvClass, "<init>", "()V");
+        jobject jpv = env->NewObject(jpvClass, jpvCtor);
 
-    PointViewRawPtr *pvrp = new PointViewRawPtr(pvptr);
+        PointViewRawPtr *pvrp = new PointViewRawPtr(pvptr);
 
-    setHandle(env, jpv, pvrp);
+        setHandle(env, jpv, pvrp);
 
-    return jpv;
+        return jpv;
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return NULL;
+    }
 }
 
 JNIEXPORT void JNICALL Java_io_pdal_PointViewIterator_close
   (JNIEnv *env, jobject obj)
 {
-    PointViewIterator *it = getHandle<PointViewIterator>(env, obj);
-    setHandle<int>(env, obj, 0);
-    delete it;
+    delete releaseHandle<PointViewIterator>(env, obj);
 }

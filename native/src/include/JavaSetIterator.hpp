@@ -35,6 +35,7 @@
 #include <string>
 #include <set>
 #include "JavaPipeline.hpp"
+#include "JavaExceptions.hpp"
 
 #ifndef _JAVASETITERATOR_H_INCLUDED_
 #define _JAVASETITERATOR_H_INCLUDED_
@@ -59,7 +60,7 @@ public:
 	}
 	K next() {
 	    if(!hasNext())
-            throw java_error("Iterator is out of bounds");
+            throw no_such_element_error("Iterator is out of bounds");
 
 	    return *std::next(container.begin(), curr_pos++);
     }

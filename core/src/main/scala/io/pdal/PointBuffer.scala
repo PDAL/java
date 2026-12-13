@@ -54,7 +54,7 @@ case class PointBuffer(buffer: ByteBuffer, dimTypes: util.Map[String, SizedDimTy
   /**
    * JNI accessors.
    */
-  private[pdal] def offset(): Int = buffer.position()
+  private[pdal] def position(): Int = buffer.position()
   private[pdal] def dimNames(): Array[String] = dims.map(_._1)
   private[pdal] def dimTypeNames(): Array[String] = dims.map(_._2.dimType.`type`)
   private[pdal] def dimSizes(): Array[Long] = dims.map(_._2.size)

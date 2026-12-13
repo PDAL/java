@@ -33,16 +33,58 @@
 
 #include "JavaExceptions.hpp"
 
+static void throwJavaException(JNIEnv *env, const char *exceptionClass, const char *message)
+{
+    jclass Exception = env->FindClass(exceptionClass);
+    env->ThrowNew(Exception, message);
+    env->DeleteLocalRef(Exception);
+}
+
+// no JNI calls (except a few cleanup ones) are allowed while the exception is pending,
+// so these functions return NULL, the return value is ignored by the JVM
 jstring throwInitializationException(JNIEnv *env, const char *message)
 {
-    jclass Exception = env->FindClass("io/pdal/InitializationException");
-    env->ThrowNew(Exception, message);
-    return env->NewStringUTF(message);
+    throwJavaException(env, "io/pdal/InitializationException", message);
+    return NULL;
 }
 
 jstring throwExecutionException(JNIEnv *env, const char *message)
 {
-    jclass Exception = env->FindClass("io/pdal/ExecutionException");
-    env->ThrowNew(Exception, message);
-    return env->NewStringUTF(message);
+    throwJavaException(env, "io/pdal/ExecutionException", message);
+    return NULL;
+}
+
+void checkPendingException(JNIEnv *env)
+{
+    if (env->ExceptionCheck())
+        throw libpdaljava::pending_java_exception();
+}
+
+void rethrowAsJavaException(JNIEnv *env, const char *exceptionClass)
+{
+    // C++ exceptions should never cross the JNI boundary, that terminates the JVM
+    try
+    {
+        throw;
+    }
+    catch (const libpdaljava::pending_java_exception &)
+    {
+        // the Java exception is already pending
+    }
+    catch (const libpdaljava::closed_handle_error &e)
+    {
+        throwJavaException(env, "java/lang/IllegalStateException", e.what());
+    }
+    catch (const libpdaljava::no_such_element_error &e)
+    {
+        throwJavaException(env, "java/util/NoSuchElementException", e.what());
+    }
+    catch (const std::exception &e)
+    {
+        throwJavaException(env, exceptionClass, e.what());
+    }
+    catch (...)
+    {
+        throwJavaException(env, exceptionClass, "Unknown native exception.");
+    }
 }

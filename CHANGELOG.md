@@ -14,6 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Changed
 
 - SBT2 as a primary build tool for the project [#119](https://github.com/pdal/java/pull/119) (@pomadchin)
+- JNI Code Allocation / Errors cleanup [#122](https://github.com/PDAL/java/pull/122) (@pomadchin)
+  - Release Java strings acquired via `GetStringUTFChars` (leaked on every `PointView` / `PointLayout` dim lookup)
+  - Delete JNI local references in loops, replace manual `new[]` / `delete[]` buffers with `std::vector`
+  - No JNI calls while a Java exception is pending (clean `-Xcheck:jni` run)
+  - C++ exceptions no longer cross the JNI boundary and terminate the JVM, they are rethrown as `ExecutionException` / `InitializationException` (i.e. `getMetadata()` / `getSchema()` before `execute()`)
+  - `PointViewIterator.next()` / `TriangularMesh.next()` past the end throw `NoSuchElementException` (`java.util.Iterator` contract)
+  - Native objects used after `close()` throw `IllegalStateException` instead of dereferencing a null handle, `close()` is idempotent
+  - `null` `PointBuffer` inputs throw `InitializationException`
+  - `PointView.getPackedPoint` and `TriangularMesh.get` indices are bounds checked
+  - `PointView.getPackedPoints` fails on views exceeding the Java array size limit instead of overflowing
 
 ## [2.10.0] - 2026-09-21
 ## Added

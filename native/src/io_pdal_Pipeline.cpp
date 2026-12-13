@@ -66,68 +66,72 @@ static std::vector<MemoryViewInput> getMemoryViewInputs(JNIEnv *env, jobjectArra
 
     jclass c = env->FindClass("io/pdal/PointBuffer");
     jmethodID midBuffer = env->GetMethodID(c, "buffer", "()Ljava/nio/ByteBuffer;");
-    jmethodID midOffset = env->GetMethodID(c, "offset", "()I");
+    jmethodID midPosition = env->GetMethodID(c, "position", "()I");
     jmethodID midLength = env->GetMethodID(c, "length", "()I");
     jmethodID midPointSize = env->GetMethodID(c, "pointSize", "()I");
     jmethodID midDimNames = env->GetMethodID(c, "dimNames", "()[Ljava/lang/String;");
     jmethodID midDimTypeNames = env->GetMethodID(c, "dimTypeNames", "()[Ljava/lang/String;");
     jmethodID midDimSizes = env->GetMethodID(c, "dimSizes", "()[J");
     jmethodID midDimOffsets = env->GetMethodID(c, "dimOffsets", "()[J");
+    env->DeleteLocalRef(c);
 
     jsize inputsLength = env->GetArrayLength(inputs);
     for (jsize i = 0; i < inputsLength; i++)
     {
         jobject input = env->GetObjectArrayElement(inputs, i);
+        if (input == NULL)
+            throw java_error("Pipeline inputs should not contain nulls.");
+
         jobject buffer = env->CallObjectMethod(input, midBuffer);
+        checkPendingException(env);
 
         char *address = static_cast<char *>(env->GetDirectBufferAddress(buffer));
         if (address == NULL)
             throw java_error("PointBuffer requires a direct ByteBuffer.");
 
         MemoryViewInput mvi;
-        jint offset = env->CallIntMethod(input, midOffset);
-        mvi.m_base = address + offset;
+        jint position = env->CallIntMethod(input, midPosition);
+        checkPendingException(env);
+        mvi.m_base = address + position;
         mvi.m_count = env->CallIntMethod(input, midLength);
+        checkPendingException(env);
         mvi.m_pointSize = env->CallIntMethod(input, midPointSize);
+        checkPendingException(env);
 
-        if (offset + mvi.m_count * mvi.m_pointSize > (size_t) env->GetDirectBufferCapacity(buffer))
+        if (position + mvi.m_count * mvi.m_pointSize > (size_t) env->GetDirectBufferCapacity(buffer))
             throw java_error("PointBuffer points are out of the ByteBuffer capacity.");
 
         jobjectArray dimNames = reinterpret_cast<jobjectArray>(env->CallObjectMethod(input, midDimNames));
+        checkPendingException(env);
         jobjectArray dimTypeNames = reinterpret_cast<jobjectArray>(env->CallObjectMethod(input, midDimTypeNames));
+        checkPendingException(env);
         jlongArray dimSizes = reinterpret_cast<jlongArray>(env->CallObjectMethod(input, midDimSizes));
+        checkPendingException(env);
         jlongArray dimOffsets = reinterpret_cast<jlongArray>(env->CallObjectMethod(input, midDimOffsets));
+        checkPendingException(env);
 
         jsize dimsLength = env->GetArrayLength(dimNames);
-        jlong *sizes = env->GetLongArrayElements(dimSizes, 0);
-        jlong *offsets = env->GetLongArrayElements(dimOffsets, 0);
+        std::vector<jlong> sizes(dimsLength);
+        std::vector<jlong> offsets(dimsLength);
+        env->GetLongArrayRegion(dimSizes, 0, dimsLength, sizes.data());
+        env->GetLongArrayRegion(dimOffsets, 0, dimsLength, offsets.data());
 
         for (jsize j = 0; j < dimsLength; j++)
         {
             jstring jname = reinterpret_cast<jstring>(env->GetObjectArrayElement(dimNames, j));
             jstring jtype = reinterpret_cast<jstring>(env->GetObjectArrayElement(dimTypeNames, j));
-            const char *cname = env->GetStringUTFChars(jname, 0);
-            const char *ctype = env->GetStringUTFChars(jtype, 0);
-            std::string name(cname);
-            std::string typeName(ctype);
-            env->ReleaseStringUTFChars(jname, cname);
-            env->ReleaseStringUTFChars(jtype, ctype);
+            std::string name = JavaString(env, jname).str();
+            std::string typeName = JavaString(env, jtype).str();
             env->DeleteLocalRef(jname);
             env->DeleteLocalRef(jtype);
 
             pdal::Dimension::Type type = pdal::Dimension::type(typeName);
             if (type == pdal::Dimension::Type::None || pdal::Dimension::size(type) != (size_t) sizes[j])
-            {
-                env->ReleaseLongArrayElements(dimSizes, sizes, JNI_ABORT);
-                env->ReleaseLongArrayElements(dimOffsets, offsets, JNI_ABORT);
                 throw java_error("Unsupported type '" + typeName + "' of the dim '" + name + "'.");
-            }
 
             mvi.m_fields.push_back({ name, type, (size_t) offsets[j] });
         }
 
-        env->ReleaseLongArrayElements(dimSizes, sizes, JNI_ABORT);
-        env->ReleaseLongArrayElements(dimOffsets, offsets, JNI_ABORT);
         env->DeleteLocalRef(dimNames);
         env->DeleteLocalRef(dimTypeNames);
         env->DeleteLocalRef(dimSizes);
@@ -156,21 +160,15 @@ JNIEXPORT void JNICALL Java_io_pdal_Pipeline_initialize
     }
     else
     {
-        const char *cjson = env->GetStringUTFChars(json, 0);
-        std::string sjson(cjson);
-        env->ReleaseStringUTFChars(json, cjson);
+        std::string sjson = JavaString(env, json).str();
 
         try
         {
             setHandle(env, obj, new PipelineExecutor(sjson, logLevel, getMemoryViewInputs(env, inputs)));
         }
-        catch (const pdal_error &pe)
+        catch (...)
         {
-            throwInitializationException(env, pe.what());
-        }
-        catch (const libpdaljava::java_error &je)
-        {
-            throwInitializationException(env, je.what());
+            rethrowAsJavaException(env, "io/pdal/InitializationException");
         }
     }
 }
@@ -178,23 +176,21 @@ JNIEXPORT void JNICALL Java_io_pdal_Pipeline_initialize
 JNIEXPORT void JNICALL Java_io_pdal_Pipeline_close
   (JNIEnv *env, jobject obj)
 {
-    PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
-    setHandle<int>(env, obj, 0);
-    delete p;
+    delete releaseHandle<PipelineExecutor>(env, obj);
 }
 
 JNIEXPORT void JNICALL Java_io_pdal_Pipeline_execute
   (JNIEnv *env, jobject obj)
 {
-    PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
     try
     {
+        PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         std::lock_guard<std::mutex> lock (execute_mutex);
         p->execute();
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
     }
 }
 
@@ -206,9 +202,10 @@ JNIEXPORT jstring JNICALL Java_io_pdal_Pipeline_getSrsWKT2
         PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         return env->NewStringUTF(p->getSrsWKT2().c_str());
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        return throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }
 
@@ -220,9 +217,10 @@ JNIEXPORT jstring JNICALL Java_io_pdal_Pipeline_getPipeline
         PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         return env->NewStringUTF(p->getPipeline().c_str());
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        return throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }
 
@@ -235,9 +233,10 @@ JNIEXPORT jstring JNICALL Java_io_pdal_Pipeline_getMetadata
         PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         return env->NewStringUTF(p->getMetadata().c_str());
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        return throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }
 
@@ -249,9 +248,10 @@ JNIEXPORT jstring JNICALL Java_io_pdal_Pipeline_getSchema
         PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         return env->NewStringUTF(p->getSchema().c_str());
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        return throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }
 
@@ -263,17 +263,26 @@ JNIEXPORT jstring JNICALL Java_io_pdal_Pipeline_getQuickInfo
         PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
         return env->NewStringUTF(p->getQuickInfo().c_str());
     }
-    catch(const pdal_error &pe)
+    catch (...)
     {
-        return throwExecutionException(env, pe.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }
 
 JNIEXPORT jint JNICALL Java_io_pdal_Pipeline_getLogLevelInt
   (JNIEnv *env, jobject obj)
 {
-    PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
-    return p->getLogLevel();
+    try
+    {
+        PipelineExecutor *p = getHandle<PipelineExecutor>(env, obj);
+        return p->getLogLevel();
+    }
+    catch (...)
+    {
+        rethrowAsJavaException(env);
+        return 0;
+    }
 }
 
 JNIEXPORT jobject JNICALL Java_io_pdal_Pipeline_getPointViews
@@ -294,8 +303,9 @@ JNIEXPORT jobject JNICALL Java_io_pdal_Pipeline_getPointViews
 
         return pvi;
     }
-    catch(const libpdaljava::java_error &je)
+    catch (...)
     {
-        return throwExecutionException(env, je.what());
+        rethrowAsJavaException(env);
+        return NULL;
     }
 }

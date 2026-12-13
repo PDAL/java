@@ -195,6 +195,7 @@ dimTypes.put("Y", SizedDimType(DimType.Y, java.lang.Double.BYTES, java.lang.Doub
 dimTypes.put("Z", SizedDimType(DimType.Z, java.lang.Double.BYTES, 2 * java.lang.Double.BYTES))
 
 // PointBuffer requires a direct ByteBuffer in the native byte order, it is passed into PDAL with no copy
+// points are read from the buffer position to its limit
 val buffer = ByteBuffer.allocateDirect(points.length * 3 * java.lang.Double.BYTES).order(ByteOrder.nativeOrder())
 points.foreach { case (x, y, z) => buffer.putDouble(x).putDouble(y).putDouble(z) }
 buffer.flip()

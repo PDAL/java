@@ -32,7 +32,9 @@
 ****************************************************************************/
 
 #include <iostream>
+#include <string>
 #include "JavaPipeline.hpp"
+#include "JavaExceptions.hpp"
 
 #ifndef _JAVATRIANGULARITERATOR_H_INCLUDED_
 #define _JAVATRIANGULARITERATOR_H_INCLUDED_
@@ -45,32 +47,35 @@ namespace libpdaljava
 {
 class TriangularMeshIterator {
 public:
-	TriangularMeshIterator() {}
-	TriangularMeshIterator(const TriangularMesh mesh)
+    TriangularMeshIterator() {}
+    TriangularMeshIterator(const TriangularMesh mesh)
         : container{mesh}, curr_pos{0}
     { }
     TriangularMeshIterator(const TriangularMesh * mesh)
         : container{*mesh}, curr_pos{0}
     { }
-	bool hasNext() const {
-		return curr_pos < container.size();
-	}
-	Triangle next() {
-	    if(!hasNext())
-            throw java_error("Iterator is out of bounds");
-
-	    return *std::next(container.begin(), curr_pos++);
+    bool hasNext() const {
+        return curr_pos < container.size();
     }
-    int size() const {
+    Triangle next() {
+        if(!hasNext())
+            throw no_such_element_error("Iterator is out of bounds");
+
+        return *std::next(container.begin(), curr_pos++);
+    }
+    size_t size() const {
         return container.size();
     }
-    const Triangle& get(PointId id) const { 
-        return container[id]; 
+    const Triangle& get(PointId id) const {
+        if(id >= container.size())
+            throw java_error("Triangle index " + std::to_string(id) + " is out of bounds (size " + std::to_string(container.size()) + ").");
+
+        return container[id];
     }
 
 private:
-	TriangularMesh container;
-	unsigned int curr_pos;
+    TriangularMesh container;
+    size_t curr_pos;
 };
 
 }
