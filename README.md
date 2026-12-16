@@ -194,6 +194,13 @@ dimTypes.put("X", SizedDimType(DimType.X, java.lang.Double.BYTES, 0))
 dimTypes.put("Y", SizedDimType(DimType.Y, java.lang.Double.BYTES, java.lang.Double.BYTES))
 dimTypes.put("Z", SizedDimType(DimType.Z, java.lang.Double.BYTES, 2 * java.lang.Double.BYTES))
 
+// points to pass into the pipeline, (X, Y, Z) tuples
+val points: Seq[(Double, Double, Double)] = Seq(
+  (-122.4194, 37.7749, 16.0),
+  (-73.9857, 40.7484, 10.0),
+  (-0.1276, 51.5072, 11.0)
+)
+
 // PointBuffer requires a direct ByteBuffer in the native byte order, it is passed into PDAL with no copy
 // points are read from the buffer position to its limit
 val buffer = ByteBuffer.allocateDirect(points.length * 3 * java.lang.Double.BYTES).order(ByteOrder.nativeOrder())
