@@ -195,7 +195,7 @@ dimTypes.put("Y", SizedDimType(DimType.Y, java.lang.Double.BYTES, java.lang.Doub
 dimTypes.put("Z", SizedDimType(DimType.Z, java.lang.Double.BYTES, 2 * java.lang.Double.BYTES))
 
 // points to pass into the pipeline, (X, Y, Z) tuples
-val points: Seq[(Double, Double, Double)] = Seq(
+val points = Seq(
   (-122.4194, 37.7749, 16.0),
   (-73.9857, 40.7484, 10.0),
   (-0.1276, 51.5072, 11.0)
